@@ -1,0 +1,64 @@
+# Solara Workspace
+
+[简体中文](../README.md) · [Installation](INSTALLATION.md) · [User Guide](USER_GUIDE.md) · [Development](DEVELOPMENT.md) · [Security](../SECURITY.md)
+
+Solara is a Windows desktop client for real WSL workflows. It combines familiar graphical operations, an interactive Linux terminal, and an optional embedded Codex assistant. Routine tasks do not require remembering shell commands, but a real shell remains available.
+
+This is a standalone Electron application, not a browser shortcut. Files, shells, packages and projects live in your selected WSL distribution. It is not a Linux distribution, GNOME/KDE replacement, compositor, or replacement for WSLg.
+
+## Features
+
+- A dark, translucent multi-window desktop with a Dock, tray, resizing and Chinese/English UI.
+- A visual Linux file manager, actual recent-open history, Trash, cross-window file operations and media previews.
+- A Vim-first CodeMirror editor with syntax colors, graphical find/replace, line navigation, font size and local recovery drafts.
+- Automatic file-window/directory/layout restoration and named workspace layouts, without replaying commands or AI conversations.
+- Real PTY terminals, reconnectable views, detached background jobs, logs and process controls.
+- Structured tools for ports, systemd services, storage analysis, project scripts, APT and existing containers.
+- Local image/video wallpapers, looping video, pause controls and extracted theme colors.
+- Optional WSL Codex with account authorization or OpenAI/DeepSeek API configuration, scoped projects and explicit approvals.
+
+![Solara desktop with Vim editor](images/desktop.png)
+
+*The screenshot uses demonstration files and simulated status, not private projects or account data.*
+
+## Run From Source
+
+The tested target is Windows x64, WSL 2 Ubuntu, Python 3 in WSL, and Node.js 24 LTS on Windows. WSLg, systemd and a responding container engine are needed only for their corresponding features.
+
+Run in **Windows PowerShell**:
+
+```powershell
+git clone https://github.com/Bai-Zihan/solara-workspace.git
+cd solara-workspace/app
+npm.cmd ci
+npm.cmd run setup:codex
+npm.cmd run desktop
+```
+
+The runtime setup downloads the pinned official Linux x64 Codex package and verifies its archive and file checksums. It does not require credentials, sign in, or make model requests. Skip it temporarily when developing only non-AI functionality.
+
+For a portable Windows build, completely quit the existing client, then run:
+
+```powershell
+npm.cmd run desktop:package
+```
+
+Open `app/release/Solara-win32-x64/Solara.exe` and keep its entire folder together. There is no signed installer, automatic updater, or prebuilt GitHub release supplied by this source publication.
+
+## Important Limits
+
+This is early-stage software for a trusted local machine, not a hardened multi-user service. Do not expose its loopback bridge over a network. Home-bound file mutations and version checks reduce accidental changes but do not turn arbitrary shell/project code into safe code.
+
+The editor handles UTF-8 files up to 1 MiB. Recovery drafts are local and are not automatically written to Linux or sent to AI. A disk-version conflict requires review before saving. Drafts are not a substitute for backups.
+
+Terminal views can reconnect while their bridge remains alive. Fully quitting that bridge ends its terminals. Detached jobs survive bridge restarts while WSL runs, but not WSL shutdown or Windows reboot. Restoring a workspace never restarts ended processes or replays commands.
+
+APT support targets Ubuntu/Debian-style distributions; the initial runtime bundle targets Linux x64. WSLg apps open as separate native windows. Container creation/Compose and advanced Linux operations remain available through CLI.
+
+AI is optional and requires your own valid provider authorization. Account authorization is not an API key. Provider policies, available models, access and billing remain the provider's responsibility; Solara does not bypass them.
+
+## Contributing And Licensing
+
+Start with [Development](DEVELOPMENT.md), [Contributing](../CONTRIBUTING.md), and [Security](../SECURITY.md). The detailed guides currently use Simplified Chinese; application UI supports both languages.
+
+Original source code and documentation use the [MIT License](../LICENSE). Third-party components retain their licenses, including Apache-2.0 for Codex. Wallpaper/media are excluded from the code's MIT grant; see [Asset Provenance](ASSETS.md). This is an independent project, not an official release by Microsoft, Ubuntu, OpenAI or DeepSeek.

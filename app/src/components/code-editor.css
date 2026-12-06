@@ -1,0 +1,20 @@
+.code-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #0c0d11b8; color-scheme: dark; }
+.code-editor-host { flex: 1; min-height: 0; overflow: hidden; }
+.code-editor-status { display: flex; justify-content: space-between; gap: 12px; padding: 5px 14px; border-top: 1px solid #ffffff0b; color: #9d95a9; font: 10px/1.6 var(--mono); }
+.code-editor-status button { background: transparent; border: 0; color: #c1abc9; cursor: pointer; font: inherit; padding: 0 4px; }
+.code-editor-status .vim-mode { color: #c9b7d5; min-width: 64px; }
+.code-editor-tools, .editor-search { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 7px 12px; background: #17171ccc; border-bottom: 1px solid #ffffff0b; font-size: 11px; }
+.code-editor-tools button, .editor-search button, .editor-search input:not([type=checkbox]), .code-editor-tools select { border: 1px solid #ffffff18; border-radius: 4px; background: #ffffff07; color: #d3ccda; padding: 5px 8px; font: inherit; }
+.code-editor-tools button, .editor-search button { cursor: pointer; }
+.code-editor button:disabled { opacity: .4; cursor: default; }
+.code-editor-tools label { margin-left: auto; }
+.code-editor-tools label, .editor-search label { display: flex; gap: 6px; align-items: center; }
+.editor-search input:not([type=checkbox]) { min-width: 100px; flex: 1; max-width: 320px; outline-color: #9173a9; }
+.editor-search input[type=checkbox] { accent-color: #80678e; }
+.editor-search span { color: #9f96aa; }
+.editor-search .editor-search-close { margin-left: auto; }
+.editor-replace-row { display: flex; gap: 7px; width: 100%; order: 1; }
+.editor-help { padding: 7px 12px; color: #d6bd91; font-size: 11px; }
+.code-editor .cm-vim-panel { padding: 5px 12px; font-family: var(--mono); }
+.code-editor .cm-vim-panel input { background: #18171e; border: 0; color: #e2dce8; outline: none; min-width: 0; }
+@media (max-width: 760px) { .code-editor-status { flex-wrap: wrap; gap: 6px; } .editor-search { gap: 5px; } }

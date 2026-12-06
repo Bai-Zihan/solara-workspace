@@ -1,0 +1,44 @@
+{
+  "name": "solara-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Solara Workspace desktop client for WSL",
+  "license": "MIT",
+  "engines": { "node": ">=24 <25" },
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "api": "node server/index.mjs",
+    "setup:codex": "node desktop/prepare-codex.mjs",
+    "build": "tsc --noEmit -p tsconfig.app.json && vite build",
+    "start": "node server/index.mjs --serve-dist",
+    "desktop": "npm run build && electron desktop/main.mjs",
+    "desktop:package": "npm run build && node desktop/package.mjs",
+    "desktop:shortcuts": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop/create-shortcuts.ps1",
+    "test": "node --test shared/i18n.test.mjs shared/work-state.test.mjs desktop/codex-bundle.test.mjs desktop/drafts.test.mjs desktop/editor-keys.test.mjs desktop/language.test.mjs desktop/startup.test.mjs desktop/packaging-context.test.mjs desktop/policy.test.mjs desktop/ai-vault.test.mjs server/ai.test.mjs server/ai.integration.test.mjs server/codex-rpc.test.mjs server/cache.test.mjs server/static-files.test.mjs server/runtime.test.mjs server/runtime.integration.test.mjs server/files.integration.test.mjs server/operations.integration.test.mjs"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/language-data": "6.5.2",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@lezer/highlight": "1.2.5",
+    "@replit/codemirror-vim": "6.4.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^6.0.2",
+    "electron": "45.6.1",
+    "typescript": "^5.8.3",
+    "vite": "^8.0.16"
+  }
+}

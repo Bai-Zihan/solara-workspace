@@ -1,0 +1,15 @@
+.language-settings { height: 100%; overflow: auto; padding: 24px; max-width: 850px; color: #d8d5df; }
+.language-settings h2 { margin: 0 0 12px; font-size: 22px; font-weight: 550; }
+.language-settings p { font-size: 13px; color: #aca7b6; line-height: 1.9; }
+.language-settings > label { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 28px 0; padding: 18px 0; border-block: 1px solid #ffffff12; font-size: 13px; }
+.language-settings select { min-width: 170px; max-width: 100%; padding: 10px 12px; border: 1px solid #ffffff24; border-radius: 5px; background: #16151b; color: #eeeaf1; font: inherit; }
+.language-settings > small { color: #8a8595; font-size: 11px; line-height: 1.8; }
+.language-settings [role=status] { color: #91b7a5; }
+.language-settings [role=alert] { color: #d6a09c; }
+.system-message { min-width: 0; overflow-wrap: anywhere; }
+.system-message > button { display: inline; width: auto; height: auto; padding: 2px 6px; margin-inline-start: 6px; border: 1px solid #ffffff24; border-radius: 4px; background: #ffffff08; color: inherit; font: inherit; cursor: pointer; }
+.system-message > code { display: block; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 0; font: 11px/1.7 var(--mono); user-select: text; }
+.package-original-description { margin-top: 10px; color: #aca7b6; font-size: 12px; line-height: 1.8; }
+.package-original-description summary { cursor: pointer; }
+.package-original-description > small { display: block; margin-top: 8px; }
+@media (max-width: 700px) { .language-settings { padding: 18px; } .language-settings > label { align-items: flex-start; flex-direction: column; gap: 12px; } }

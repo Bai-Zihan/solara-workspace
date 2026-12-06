@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png -text -diff
+*.ico -text -diff
+*.mp4 -text -diff
+*.webm -text -diff

@@ -1,0 +1,43 @@
+# Dependencies, generated bundles and local experiments.
+node_modules/
+dist/
+release/
+work/
+outputs/
+coverage/
+playwright-report/
+test-results/
+__pycache__/
+*.py[cod]
+*.log
+*.tsbuildinfo
+*.tgz
+*.zip
+
+# Downloaded official Linux runtime. Recreate with npm run setup:codex.
+/app/server/bin/runtime/
+/app/server/bin/runtime-*/
+
+# Credentials and local user data must never enter the public repository.
+.env
+.env.*
+!.env.example
+!.env.*.example
+.codex/
+.aws/
+.ssh/
+.solara/
+editor-drafts/
+auth.json
+ai-credentials.bin
+language.json
+window-state.json
+*.pem
+*.key
+*.pfx
+*.p12
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
