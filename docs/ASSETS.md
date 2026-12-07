@@ -1,36 +1,34 @@
 # 第三方组件与素材
 
-## 代码许可范围
+## 代码与原创图形
 
-根目录 [MIT License](../LICENSE) 用于 Solara 原创程序代码和原创文档，不替换第三方许可证，不对壁纸/视频授予额外再分发权，也不授予第三方商标权。
+根目录 [MIT License](../LICENSE) 用于 Solara 原创代码、原创文档、程序化图标和本版新增的 `app/public/solara-dusk.svg`。这张静态矢量背景由项目直接编写，以暗梅紫、暖琥珀和炭灰构成抽象暮色地形，不使用旧海边图片、视频、外部图像或外部字体。
 
-主要第三方代码包括 React、CodeMirror、CodeMirror Vim、xterm.js 与 Electron。实际生产依赖版本以 `app/package-lock.json` 为准，其许可证原文收集于 [THIRD-PARTY-NOTICES.txt](../app/desktop/assets/THIRD-PARTY-NOTICES.txt)，打包时从已安装依赖重新生成。Electron 自身的许可证随其官方运行目录一并分发。
+`app/public/solara-mark.svg` 和对应原生图标也属于项目原创实现。MIT 不替换第三方许可证，不授予第三方商标权，不为用户导入的媒体补授许可。
 
-## Codex 运行时
+## UI 与 Electron
 
-- 上游：[openai/codex](https://github.com/openai/codex)。
-- 当前固定版本：`0.174.0`，目标 `x86_64-unknown-linux-musl`。
-- 下载来源：官方 `@openai/codex` npm Linux x64 包。
-- 归档完整性与各文件校验：[codex-manifest.json](../app/server/bin/codex-manifest.json)。
-- 上游 Apache-2.0 许可原文：[CODEX-LICENSE.txt](../app/server/bin/CODEX-LICENSE.txt)。
+生产依赖版本以 `app/package-lock.json` 为准。React、CodeMirror、CodeMirror Vim、xterm.js 等实际安装依赖的许可证全文由打包脚本收集到 [THIRD-PARTY-NOTICES.txt](../app/desktop/assets/THIRD-PARTY-NOTICES.txt)。Electron 的 `LICENSE.electron.txt` 和 `LICENSES.chromium.html` 保留在便携目录中。
 
-运行文件不在 Git 中。`npm run setup:codex` 下载并验证；完整桌面包会包含验证后的文件和许可证。Linux runtime 中随包附带的辅助程序仍受各自适用的上游许可约束，不能把 Solara 的 MIT 解释为将它们重新授权。
+## Codex 与辅助程序
 
-## 壁纸和视频
+- 官方 [openai/codex](https://github.com/openai/codex) `0.174.0`，目标 Linux x64 musl。
+- 下载、归档完整性与运行文件校验：[codex-manifest.json](../app/server/bin/codex-manifest.json)。
+- Apache-2.0 全文：[CODEX-LICENSE.txt](../app/server/bin/CODEX-LICENSE.txt)。
+- 上游 NOTICE、Ratatui、ripgrep、PCRE2、bubblewrap、V8 等许可证保留在 [notices/manifest.json](../app/server/bin/notices/manifest.json) 列出的文件中，记录来源与 SHA-256；不将这些组件重新授权为 MIT。
+- bubblewrap 保留 LGPL 条款。发布页同时提供 `codex-0.174.0-source.tar.gz`，为上游 commit `2d42293d1d32079068f1e4ed8aa70fdbf146ec01` 的原始源码归档，其中包含 vendored bubblewrap 与构建脚本。
+- 运行二进制不在 Git 中，由 `npm run setup:codex` 下载并校验。便携包只含 manifest 列出的固定运行文件，不附带 voice runtime、用户账号、API key 或个人 profile。
 
-| 路径 | 已记录的来源与处理 |
-| --- | --- |
-| `app/public/solara-wallpaper.png` | Solara Coast 项目内海边插画原图；本地记录未提供独立的公开再分发授权文本 |
-| `app/public/wallpapers/solara-coast-loop-v1.mp4` | 以该原图为参考、经项目所有者授权在 Canva 生成的动画衍生版本 |
-| `app/public/wallpapers/solara-coast-loop-slow-v2.mp4` | 离线减速、插帧、循环边界处理后的 720p 版本 |
-| `app/public/wallpapers/solara-coast-loop-hd-v3.mp4` | 离线增强至 1920×1080、30 FPS 的版本；不是原生 1080p 摄影或原生分辨率生成 |
+上游源码的 `Cargo.lock`、Bazel 配置和依赖来源记录用于进一步检查构建依赖；源码归档不是另一个可直接安装的应用。上述许可证不改变第三方服务自身的账号、使用政策或计费规则。
 
-现有项目记录表明动画生成于 2026-12-03，使用上述原图作为场景参考；增强流程使用 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)。增强模型、构建工具和生成工程未放入本仓库，播放时不执行增强或插帧。
+## 旧海边素材
 
-**这些媒体不属于 MIT 授权范围，也没有在这里补授一个未经核实的新许可证。** 公开可见不等于可以再授权、销售或任意再分发。打算再分发、商用或制作派生发行包时，请自行确认原图、生成服务输出与衍生版本的适用权利；不明确时替换成你自己有权使用的素材。保留相同文件路径和视频格式即可更换内置媒体，用户也可在应用内导入自己的壁纸。
+仓库初始历史中曾包含 `solara-wallpaper.png` 和三个 `solara-coast-loop` 视频。已有记录没有明确的公开再分发授权文本，因此从 `v0.1.0-alpha.1` 当前源码树和所有生产构建中移除，未重新授予任何许可。
 
-## 图标与截图
+这次没有重写既有 Git 历史；历史提交中的可见性不代表这些媒体获得 MIT 授权。已有本地副本和旧客户端不会因源码更新被主动删除。用户可以在应用中导入自己有权使用的图片或循环视频，导入不会自动上传。
 
-`app/public/solara-mark.svg`、Solara 自身的程序化图标和对应原生图标资产是本项目实现的一部分，适用代码的 MIT 许可；其中不包含第三方产品商标权的授权。
+生产构建关闭 Vite 的整目录 public 复制，只复制 `desktop/release-policy.mjs` 中的原创素材白名单。即使开发机仍保留旧媒体或其他未跟踪文件，也不会自动被装进发行包。
 
-`docs/images` 截图由项目演示界面生成，使用模拟状态和合成文件，不包含真实账号、项目或密钥。截图中显示的壁纸仍遵循上面的媒体边界，不能因截图位于文档目录就认为其所有可见素材都获得 MIT 授权。
+## 截图
+
+本版 `docs/images` 截图使用原创 Solara Dusk 背景、合成文件和模拟系统状态，不包含真实账号、项目或密钥。它们展示界面，不作为在线 AI 或所有 Linux 环境已经通过验证的证明。

@@ -23,6 +23,12 @@ This is a standalone Electron application, not a browser shortcut. Files, shells
 
 ## Run From Source
 
+For a ready-to-run build, download the Windows x64 portable ZIP from the
+[v0.1.0-alpha.1 prerelease](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.1),
+extract the entire folder and open `Solara.exe`. A separate Node.js installation
+is not needed. See the bilingual [portable guide](PORTABLE.md). This is an
+unsigned early preview, not a signed installer or automatic updater.
+
 The tested target is Windows x64, WSL 2 Ubuntu, Python 3 in WSL, and Node.js 24 LTS on Windows. WSLg, systemd and a responding container engine are needed only for their corresponding features.
 
 Run in **Windows PowerShell**:
@@ -43,7 +49,9 @@ For a portable Windows build, completely quit the existing client, then run:
 npm.cmd run desktop:package
 ```
 
-Open `app/release/Solara-win32-x64/Solara.exe` and keep its entire folder together. There is no signed installer, automatic updater, or prebuilt GitHub release supplied by this source publication.
+Open `app/release/Solara-win32-x64/Solara.exe` and keep its entire folder together.
+Maintainers can use `npm.cmd run desktop:release` from a clean committed tree
+to create an isolated public build under `app/work/`, without replacing a local installation.
 
 ## Important Limits
 
@@ -61,4 +69,9 @@ AI is optional and requires your own valid provider authorization. Account autho
 
 Start with [Development](DEVELOPMENT.md), [Contributing](../CONTRIBUTING.md), and [Security](../SECURITY.md). The detailed guides currently use Simplified Chinese; application UI supports both languages.
 
-Original source code and documentation use the [MIT License](../LICENSE). Third-party components retain their licenses, including Apache-2.0 for Codex. Wallpaper/media are excluded from the code's MIT grant; see [Asset Provenance](ASSETS.md). This is an independent project, not an official release by Microsoft, Ubuntu, OpenAI or DeepSeek.
+Original source code, documentation and the new static Solara Dusk SVG wallpaper
+use the [MIT License](../LICENSE). Third-party components retain their licenses,
+including Apache-2.0 for Codex and separate licenses for its helpers. Legacy coast
+artwork/videos are excluded from this release's source tree and portable bundle;
+custom image and looping-video import remain available. See [Asset Provenance](ASSETS.md).
+This is an independent project, not an official release by Microsoft, Ubuntu, OpenAI or DeepSeek.

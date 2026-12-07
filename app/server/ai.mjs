@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { callLinuxHelper, spawnLinuxHelper } from "./runtime.mjs";
 import { CodexRpc } from "./codex-rpc.mjs";
 import { aiProvider, aiModel, publicAiError, validateApiCredential } from "./ai-policy.mjs";
+import { APP_VERSION } from "../shared/version.mjs";
 export { aiProvider, aiModel, validateApiCredential } from "./ai-policy.mjs";
 
 const execute = promisify(execFile);
@@ -78,7 +79,7 @@ export class AiManager {
           if (this.clients.get(key) === promise) this.clients.delete(key);
           for (const chat of this.chats.values()) if (chat.client === client) { chat.state = "interrupted"; chat.error = safeError(error); chat.approvals.clear(); this.publish(chat); }
         });
-        await rpc.call("initialize", { clientInfo: { name: "solara_workspace", title: "Solara Workspace", version: "0.1.0" }, capabilities: { experimentalApi: false } }, 60000);
+        await rpc.call("initialize", { clientInfo: { name: "solara_workspace", title: "Solara Workspace", version: APP_VERSION }, capabilities: { experimentalApi: false } }, 60000);
         rpc.notify("initialized");
         return client;
       })();

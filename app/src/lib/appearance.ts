@@ -26,31 +26,16 @@ export const DEFAULT_PALETTE: ThemePalette = {
 
 export const BUILTIN_WALLPAPER: WallpaperRecord = {
   id: "solara-default",
-  name: "Solara Coast Enhanced (1080p)",
-  dataUrl: "/wallpapers/solara-coast-loop-hd-v3.mp4",
-  posterUrl: "/solara-wallpaper.png",
-  type: "video",
+  name: "Solara Dusk",
+  dataUrl: "/solara-dusk.svg",
+  posterUrl: "/solara-dusk.svg",
+  type: "image",
   createdAt: 0,
   palette: DEFAULT_PALETTE,
   builtin: true
 };
 
-export const ORIGINAL_WALLPAPER: WallpaperRecord = {
-  ...BUILTIN_WALLPAPER,
-  id: "solara-original-static",
-  name: "Solara Coast Original",
-  dataUrl: "/solara-wallpaper.png",
-  type: "image"
-};
-
-export const SMOOTH_WALLPAPER: WallpaperRecord = {
-  ...BUILTIN_WALLPAPER,
-  id: "solara-smooth",
-  name: "Solara Coast Smooth (720p)",
-  dataUrl: "/wallpapers/solara-coast-loop-slow-v2.mp4"
-};
-
-export const BUILTIN_WALLPAPERS = [BUILTIN_WALLPAPER, SMOOTH_WALLPAPER, ORIGINAL_WALLPAPER];
+export const BUILTIN_WALLPAPERS = [BUILTIN_WALLPAPER];
 
 export function displayWallpaperName(id: string, name: string) {
   const builtin = BUILTIN_WALLPAPERS.find(item => item.id === id);

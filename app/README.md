@@ -317,18 +317,11 @@ IndexedDB for the current browser profile. The selected wallpaper and fit mode
 are restored from local storage. Palette extraction is also local: no wallpaper
 image is sent to the WSL bridge or an external service.
 
-The built-in coast wallpaper is a real MP4 animation generated from the original
-coastal illustration, with moving clouds, waves, foam, and reflections. It retains
-the original artwork's style and composition. The default H.264 derivative is
-an enhanced 1920x1080 version at a constant 30 FPS, with no audio. The generated
-master itself is 1344x768: this is an offline Real-ESRGAN enhancement, not a native
-1080p recording. A separate 1280x720 Smooth version remains in the wallpaper
-library for lower playback load. Both versions blend the loop boundary offline.
-The default gentle version runs at half the original motion speed, with optical
-flow interpolation performed offline: each loop is 18.4 seconds, and the browser
-still plays a normal 30 FPS video at its default playback rate.
-No canvas effects or moving still-image layers run on the desktop. The unmodified
-original illustration is also available as a static built-in wallpaper.
+The public preview uses the original, static MIT-licensed Solara Dusk SVG as
+its default wallpaper. Legacy coast artwork and generated video are not copied
+into production builds or included in the current release source tree. Vite
+copies only the explicit original-asset allowlist, even if a developer has
+additional ignored media locally. No moving still-image layers run on the desktop.
 Custom MP4 and WebM files can be used as muted looping wallpapers. Motion can be
 paused globally. Animation and video playback also pause while the page is
 hidden, during window dragging/resizing, or behind a maximized window. Settings
@@ -344,12 +337,9 @@ Panels retain their dark translucent backgrounds without continuously blurring
 the moving wallpaper. Status queries share in-flight work and short-lived caches
 to avoid spawning duplicate WSL and PowerShell processes across browser tabs.
 
-The source animation was generated with the user's approval in Canva on
-2026-12-03, using `public/solara-wallpaper.png` as its sole scene reference.
-Media provenance and licensing limits are documented in [ASSETS.md](../docs/ASSETS.md).
-The enhancement model and portable build tool come from
-[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) and run locally;
-neither super-resolution nor optical-flow interpolation runs during playback.
+Media provenance and the treatment of legacy Git history are documented in
+[ASSETS.md](../docs/ASSETS.md). Custom image/video import remains available.
+No super-resolution, optical-flow interpolation or model request runs during playback.
 
 The legacy local-only `POST /api/command` batch endpoint remains for compatibility.
 It still has bounded output and a two-minute timeout. The desktop's interactive

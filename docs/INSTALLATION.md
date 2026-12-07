@@ -23,6 +23,12 @@ wsl -d Ubuntu -- python3 --version
 
 如发行版名称不同，请替换命令中的 `Ubuntu`。图形化 APT 功能针对 Ubuntu/Debian 系；目前没有宣称所有 WSL 发行版兼容。基础安装参见 [Microsoft WSL 文档](https://learn.microsoft.com/windows/wsl/install)，图形应用前提参见 [WSLg 文档](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps)。不要仅为运行 Solara 随意修改已有数据库或服务配置。
 
+## 下载便携预览版
+
+从 [v0.1.0-alpha.1 发布页](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.1) 下载 `Solara-0.1.0-alpha.1-win-x64.zip`，按发布页 `SHA256SUMS.txt` 核对，然后完整解压并打开 `Solara.exe`。运行便携包不需要 Git 或 Node.js，仍需已配置好的 WSL 2 Ubuntu 和 Python 3。
+
+这是未签名的早期预览版，不是安装器；没有自动更新，也不要求更改 Windows 安全设置。源码 ZIP 和 `codex-0.174.0-source.tar.gz` 是开发者源码，不是可运行客户端。更多说明见[便携指南](PORTABLE.md)。
+
 ## 从干净源码启动
 
 在 **Windows PowerShell** 中：
@@ -61,6 +67,8 @@ npm.cmd run desktop:package
 - 无显示环境可先运行 `npm.cmd run build`，再执行 `node desktop/package.mjs --reuse-icon`，复用已经验证的 PNG/ICO。修改项目图标后仍需正常重新生成。
 
 可通过 `SOLARA_ELECTRON_ZIP_DIR` 指向本地官方 Electron ZIP 所在目录，减少重新下载。不要使用来源不明的运行包替代，也不要关闭 Defender、SmartScreen 或 Electron 沙箱来解决打包问题。
+
+维护者准备公开发行时使用 `npm.cmd run desktop:release`，要求源码已提交且工作区干净。它把前端构建到 `app/work/public-dist`、客户端构建到 `app/work/public-release-<版本>/Solara-win32-x64/`，不会覆盖 `app/release/` 的本机客户端。公开包只记录仓库和确切 commit，不包含构建者的绝对源码路径；附带构建信息、使用指南与许可，并检查运行时校验、素材白名单和敏感文件。上传时还需提供上游源码伴随归档和 ZIP 校验值，并单独验证解压后的客户端。
 
 ## 浏览器开发模式
 

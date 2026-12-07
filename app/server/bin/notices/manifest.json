@@ -1,0 +1,56 @@
+{
+  "codexSourceCommit": "2d42293d1d32079068f1e4ed8aa70fdbf146ec01",
+  "ripgrepSourceCommit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+  "files": [
+    {
+      "name": "CODEX-NOTICE.txt",
+      "source": "https://raw.githubusercontent.com/openai/codex/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/NOTICE",
+      "sha256": "9d71575ecfd9a843fc1677b0efb08053c6ba9fd686a0de1a6f5382fd3c220915"
+    },
+    {
+      "name": "BUBBLEWRAP-LGPL-2.0.txt",
+      "source": "https://raw.githubusercontent.com/openai/codex/2d42293d1d32079068f1e4ed8aa70fdbf146ec01/codex-rs/vendor/bubblewrap/COPYING",
+      "sha256": "b7993225104d90ddd8024fd838faf300bea5e83d91203eab98e29512acebd69c"
+    },
+    {
+      "name": "RIPGREP-COPYING.txt",
+      "source": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/COPYING",
+      "sha256": "01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f"
+    },
+    {
+      "name": "RIPGREP-MIT.txt",
+      "source": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/LICENSE-MIT",
+      "sha256": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f"
+    },
+    {
+      "name": "RIPGREP-UNLICENSE.txt",
+      "source": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/UNLICENSE",
+      "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
+    },
+    {
+      "name": "RATATUI-MIT.txt",
+      "source": "https://raw.githubusercontent.com/ratatui/ratatui/ratatui-v0.30.2/LICENSE",
+      "sha256": "50eb43e8d742c9c61a9391e42b2184fce54dbd1893a1bb1c85b8c9ee217ab1f5"
+    },
+    {
+      "name": "PCRE2-LICENSE.txt",
+      "source": "https://raw.githubusercontent.com/PCRE2Project/pcre2/pcre2-10.45/LICENCE.md",
+      "sha256": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a"
+    },
+    {
+      "name": "V8-LICENSE.txt",
+      "source": "https://raw.githubusercontent.com/v8/v8/15.2.124.1/LICENSE",
+      "sha256": "6ab33af8774a0f396ee3aeeb761e3229057682d6f9fa7f572e390c2cb3a6e509"
+    },
+    {
+      "name": "MUSL-COPYRIGHT.txt",
+      "source": "https://raw.githubusercontent.com/ifduyue/musl/v1.2.5/COPYRIGHT",
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+    },
+    {
+      "name": "LIBCAP-LICENSE.txt",
+      "source": "https://raw.githubusercontent.com/mhiramat/libcap/8c67abc3f5cfa8310dae21e5db464fd990cb71a2/License",
+      "sha256": "088cabde4662b4121258d298b0b2967bc1abffa134457ed9bc4a359685ab92bc"
+    }
+  ]
+}

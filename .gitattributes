@@ -5,3 +5,5 @@
 *.ico -text -diff
 *.mp4 -text -diff
 *.webm -text -diff
+# Preserve upstream license bytes so their recorded SHA-256 stays portable.
+app/server/bin/notices/*.txt -text whitespace=-blank-at-eol

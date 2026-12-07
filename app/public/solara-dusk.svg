@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+  <title>Solara Dusk</title>
+  <desc>An original abstract dusk landscape in muted plum, amber and charcoal. Solara Workspace, MIT license.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#15131f"/>
+      <stop offset=".48" stop-color="#3d2d4d"/>
+      <stop offset=".76" stop-color="#866175"/>
+      <stop offset="1" stop-color="#d1987e"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#efb48c" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#efb48c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#f3d3ad"/>
+      <stop offset="1" stop-color="#d69a82"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#6c5269"/>
+      <stop offset=".5" stop-color="#332e46"/>
+      <stop offset="1" stop-color="#191c2d"/>
+    </linearGradient>
+    <linearGradient id="reflection" x2="0" y2="1">
+      <stop stop-color="#e7b193" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#e7b193" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shore" x2="1" y2="1">
+      <stop stop-color="#2f293f"/>
+      <stop offset="1" stop-color="#111522"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h3840v2160H0z"/>
+  <ellipse cx="2420" cy="1130" rx="1450" ry="1050" fill="url(#glow)"/>
+  <g fill="none" stroke="#d4b6c6" stroke-opacity=".1" stroke-linecap="round">
+    <path stroke-width="4" d="M-200 600Q900 160 2240 490T4100 420"/>
+    <path stroke-width="2" d="M-200 624Q900 184 2240 514T4100 444"/>
+    <path stroke-width="3" d="M1280 810Q2400 410 4020 680"/>
+  </g>
+  <circle cx="2420" cy="1120" r="180" fill="url(#sun)"/>
+  <path fill="#584158" d="M0 1270Q370 1170 690 1260T1310 1240Q1590 1140 1850 1275Q2160 1220 2460 1260T3090 1220Q3500 1140 3840 1210V2160H0z"/>
+  <path fill="url(#water)" d="M0 1320Q910 1285 1740 1320T3840 1315V2160H0z"/>
+  <path fill="url(#reflection)" d="m2280 1320 280 0 230 840h-740z"/>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#e1ad95" stroke-opacity=".26" stroke-width="3">
+      <path d="M2270 1380h310m-350 45h390m-420 80h430m-510 110h600m-680 130h720m-850 180h1010"/>
+    </g>
+    <g stroke="#b59ab4" stroke-opacity=".13" stroke-width="2">
+      <path d="M50 1460q530-30 970 0m250 0q450-25 750 0m800 0q470-30 1020 0"/>
+      <path d="M-90 1590q710-35 1280 0m150 0q520-30 810 0m740 0q500-20 1100 0"/>
+      <path d="M-100 1770q700-55 1330 0m200 0q410-35 650 0m870 0q450-50 1000 0"/>
+      <path d="M-100 2020q710-65 1260 0m230 0q560-60 1080 0m400 0q580-70 1110 0"/>
+    </g>
+  </g>
+  <path fill="#302b40" d="M0 1370q390 20 740 260t990 345q510 55 930 185H0z"/>
+  <path fill="url(#shore)" d="M0 1580q470-40 930 275t1450 305H0z"/>
+  <path fill="#161927" d="M3840 1450q-250 70-455 260t-700 450h1155z"/>
+  <path fill="none" stroke="#8d6e8d" stroke-opacity=".3" stroke-width="3" d="M0 1578q470-40 930 275t1450 305"/>
+</svg>

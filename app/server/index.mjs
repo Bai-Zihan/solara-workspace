@@ -11,6 +11,7 @@ import { callFiles, createFilesRouter } from "./files.mjs";
 import { createContainersRouter } from "./containers.mjs";
 import { createOperationsRouter } from "./operations.mjs";
 import { AiManager, createAiRouter } from "./ai.mjs";
+import { APP_VERSION } from "../shared/version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -740,7 +741,7 @@ const server = createServer(async (req, res) => {
   if (await ai(req, res, requestUrl)) return;
 
   if (req.method === "GET" && requestUrl.pathname === "/api/health") {
-    json(res, 200, { app: "solara-workspace", protocol: 1, version: "0.1.0", pid: process.pid, features: { codex: true } });
+    json(res, 200, { app: "solara-workspace", protocol: 1, version: APP_VERSION, pid: process.pid, features: { codex: true } });
     return;
   }
 

@@ -33,7 +33,9 @@ Solara 将图形化操作、真实 Linux 终端和可选的 Codex 助手放在�
 
 ## 快速开始
 
-先确认 Windows 上安装了 Git、Node.js 24 LTS，以及可以正常启动的 WSL 2 Ubuntu。Ubuntu 中需要 Python 3；包管理使用 APT，服务管理需要 systemd，Linux 图形应用需要 WSLg。
+**直接使用：**从 [v0.1.0-alpha.1 预览版](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.1) 下载 Windows x64 便携 ZIP，完整解压后打开 `Solara.exe`。便携包不需要另装 Node.js；发布页附有 SHA-256 校验值。它是未签名的早期预览版，没有自动更新。详见[便携版指南](docs/PORTABLE.md)。
+
+**从源码启动：**先确认 Windows 上安装了 Git、Node.js 24 LTS，以及可以正常启动的 WSL 2 Ubuntu。Ubuntu 中需要 Python 3；包管理使用 APT，服务管理需要 systemd，Linux 图形应用需要 WSLg。
 
 在 **Windows PowerShell** 中执行：
 
@@ -88,4 +90,4 @@ node ../scripts/check-publication.mjs
 
 ## 许可
 
-原创程序代码和原创文档采用 [MIT License](LICENSE)。第三方组件保留各自上游许可；官方 Codex 使用 Apache-2.0。壁纸、视频及截图中的媒体不随程序代码获得 MIT 授权，来源与使用边界见[素材说明](docs/ASSETS.md)。本项目不是 Microsoft、Ubuntu、OpenAI、DeepSeek 或其他产品的官方发行版。
+原创程序代码、文档和本版默认 `Solara Dusk` SVG 壁纸采用 [MIT License](LICENSE)。第三方组件保留各自上游许可；官方 Codex 使用 Apache-2.0，其辅助程序有各自许可证。旧海边图片和视频不在本版源码树或便携包中，用户仍可导入自己的图片和循环视频。来源与使用边界见[素材说明](docs/ASSETS.md)。本项目不是 Microsoft、Ubuntu、OpenAI、DeepSeek 或其他产品的官方发行版。

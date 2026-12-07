@@ -18,6 +18,12 @@ __pycache__/
 /app/server/bin/runtime/
 /app/server/bin/runtime-*/
 
+# Legacy personal-use artwork is not part of public builds.
+/app/public/solara-wallpaper.png
+/app/public/wallpapers/solara-coast-loop-v1.mp4
+/app/public/wallpapers/solara-coast-loop-slow-v2.mp4
+/app/public/wallpapers/solara-coast-loop-hd-v3.mp4
+
 # Credentials and local user data must never enter the public repository.
 .env
 .env.*
