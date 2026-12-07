@@ -17,7 +17,7 @@
     "desktop:package": "npm run build && node desktop/package.mjs",
     "desktop:release": "tsc --noEmit -p tsconfig.app.json && vite build --mode release && node desktop/package.mjs --public --reuse-icon",
     "desktop:shortcuts": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop/create-shortcuts.ps1",
-    "test": "node --test shared/i18n.test.mjs shared/work-state.test.mjs desktop/release-policy.test.mjs desktop/codex-bundle.test.mjs desktop/drafts.test.mjs desktop/editor-keys.test.mjs desktop/language.test.mjs desktop/startup.test.mjs desktop/packaging-context.test.mjs desktop/policy.test.mjs desktop/ai-vault.test.mjs server/ai.test.mjs server/ai.integration.test.mjs server/codex-rpc.test.mjs server/cache.test.mjs server/static-files.test.mjs server/runtime.test.mjs server/runtime.integration.test.mjs server/files.integration.test.mjs server/operations.integration.test.mjs"
+    "test": "node --test shared/i18n.test.mjs shared/work-state.test.mjs shared/launcher-icons.test.mjs desktop/release-policy.test.mjs desktop/codex-bundle.test.mjs desktop/drafts.test.mjs desktop/editor-keys.test.mjs desktop/language.test.mjs desktop/startup.test.mjs desktop/packaging-context.test.mjs desktop/policy.test.mjs desktop/ai-vault.test.mjs server/ai.test.mjs server/ai.integration.test.mjs server/codex-rpc.test.mjs server/cache.test.mjs server/static-files.test.mjs server/runtime.test.mjs server/runtime.integration.test.mjs server/files.integration.test.mjs server/operations.integration.test.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
