@@ -64,6 +64,7 @@ try {
     win32metadata: { CompanyName: "Solara Workspace", FileDescription: "Solara WSL Desktop", ProductName: "Solara Workspace" }
   });
   if (publicRelease) {
+    await cp(path.join(outputs[0], "LICENSE"), path.join(outputs[0], "LICENSE.electron.txt"));
     await cp(path.join(root, "../LICENSE"), path.join(outputs[0], "LICENSE"));
     await cp(path.join(root, "../docs/PORTABLE.md"), path.join(outputs[0], "README-PORTABLE.md"));
     await writeFile(path.join(outputs[0], "BUILD-INFO.json"), JSON.stringify({
