@@ -452,9 +452,26 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   left: 22px;
   right: calc(min(15.2vw, 245px) + 44px);
   max-height: calc(100dvh - 170px);
-  pointer-events: none;
+  pointer-events: auto;
   z-index: 5;
 }
+.desktop-shortcuts:focus-visible { outline: none; }
+.desktop-shortcut.selected { background: #ffffff16; box-shadow: inset 0 0 0 1px #ffffff25; }
+.desktop-shortcut .shortcut-label { flex-shrink: 0; max-width: 100%; max-height: 28px; overflow: hidden; overflow-wrap: anywhere; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 14px; }
+.desktop-document-icon { position: relative; flex: 0 0 49px; display: grid; place-items: center; width: 48px; height: 49px; color: #dcb997; }
+.desktop-document-icon svg { width: 42px; height: 46px; stroke-width: 1.25px; fill: #231d20; filter: drop-shadow(0 2px 2px #0006); }
+.desktop-document-icon small { position: absolute; bottom: 11px; max-width: 34px; overflow: hidden; color: #e5cfb7; font-size: 8px; font-weight: 600; letter-spacing: .2px; text-shadow: none; }
+.desktop-file-context { position: fixed; z-index: 2100; max-height: calc(100dvh - 16px); overflow: auto; width: 220px; }
+.desktop-dialog-layer { position: fixed; inset: 0; z-index: 2200; }
+.desktop-file-create { width: min(480px, 100%); max-height: calc(100dvh - 40px); overflow: auto; }
+.desktop-file-create header { flex-wrap: wrap; }
+.desktop-file-create header > svg { width: 22px; height: 22px; }
+.desktop-file-create header > small { margin-left: auto; color: var(--muted); }
+.desktop-file-create .file-create-row { margin: 0; width: 100%; }
+.desktop-files-summary, .desktop-files-toast { padding: 9px 12px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 5px; color: #e6dfe6; background: #121216f5; font-size: 12px; line-height: 1.5; }
+.desktop-files-summary { position: absolute; bottom: 0; left: 0; max-width: min(520px, 100%); z-index: 4; }
+.desktop-files-toast { position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); z-index: 2400; }
+.desktop-files-summary button, .desktop-files-toast button { flex-shrink: 0; padding: 5px 7px; color: inherit; background: #ffffff09; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .desktop-shortcuts.arranging { pointer-events: auto; }
 .desktop-slot { position: absolute; width: 76px; height: 78px; border: 1px dashed #ffffff20; border-radius: 5px; background: #ffffff04; z-index: 1; cursor: move; }
 .desktop-slot:hover, .desktop-slot.targeted { border-color: var(--accent-bright); background: rgba(var(--accent-rgb), .25); }
@@ -466,7 +483,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .desktop-shortcut {
   position: absolute;
   width: 76px;
-  height: 78px;
+  height: 86px;
   pointer-events: auto;
   user-select: none;
   z-index: 2;

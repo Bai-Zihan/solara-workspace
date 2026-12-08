@@ -761,7 +761,7 @@ export default function App() {
         onSaveWorkspace={saveLayout}
         onRestoreWorkspace={restoreLayout}
       />
-      <DesktopShortcuts onOpenTab={openTab} onOpenSurface={openSurface} onOpenFiles={openFileWindow} onOpenDesktopApp={openDesktopApp} />
+      <DesktopShortcuts key={status?.wsl.defaultDistro || "offline"} distro={status?.wsl.defaultDistro} enabled={!visibleWindows.some(item => item.maximized)} onOpenTab={openTab} onOpenSurface={openSurface} onOpenFiles={openFileWindow} onOpenDesktopApp={openDesktopApp} onPreviewFile={previewFile} />
       {windows.map((item) => item.kind === "terminal" ? (
         <TerminalWindow
           key={item.id}

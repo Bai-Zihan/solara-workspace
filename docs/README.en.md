@@ -9,6 +9,7 @@ This is a standalone Electron application, not a browser shortcut. Files, shells
 ## Features
 
 - A dark, translucent multi-window desktop with a Dock, tray, resizing, fullscreen, movable desktop shortcuts and Chinese/English UI.
+- A real XDG/`~/Desktop` folder with files, folder creation, typed file creation, shared clipboard actions, default openers and per-distribution icon positions.
 - Windows audio, supported hardware brightness, Wi-Fi and Bluetooth controls; some actions open fixed Windows settings pages.
 - A visual Linux file manager, right-click typed file creation, default openers, actual recent-open history, Trash, cross-window file operations and media previews.
 - A Vim-first CodeMirror editor with syntax colors, graphical find/replace, line navigation, font size and local recovery drafts.
@@ -26,13 +27,15 @@ This is a standalone Electron application, not a browser shortcut. Files, shells
 ## Run From Source
 
 For a ready-to-run build, download the Windows x64 portable ZIP from the
-[v0.1.0-alpha.1 prerelease](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.1),
+[v0.1.0-alpha.2 prerelease](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.2),
 extract the entire folder and open `Solara.exe`. A separate Node.js installation
 is not needed. See the bilingual [portable guide](PORTABLE.md). This is an
 unsigned early preview, not a signed installer or automatic updater.
 
-The `main` branch contains later source changes. Pushing source does not replace
-existing Release attachments; build from current source for these newer features.
+This preview includes the real Desktop folder, host controls and embedded Linux
+applications listed above. See the bilingual [release notes](releases/v0.1.0-alpha.2.md).
+The `main` branch may contain later changes; pushing source does not replace
+existing Release attachments.
 
 The tested target is Windows x64, WSL 2 Ubuntu, Python 3 in WSL, and Node.js 24 LTS on Windows. WSLg, systemd and a responding container engine are needed only for their corresponding features.
 
@@ -72,6 +75,15 @@ Native apps inherit supported enabled Windows loopback HTTP proxies at startup;
 PAC, remote/authenticated and SOCKS-only proxies are not inherited. Reopen apps
 after proxy changes. Login and OAuth approval remain user actions, and Windows
 application defaults, VPN settings, firewalls and certificates are not changed.
+
+Linux VS Code uses a private GNOME Keyring with a random unlock password protected
+by Windows `safeStorage`, not an empty password or basic text encryption. The app
+requests a normal close before stopping its credential service, allowing VS Code
+to flush its state. Missing dependencies require confirmation. Existing in-memory
+or unflushed sign-ins cannot be recovered; signing in once after setup may be
+necessary. The encrypted `native-app-keys.bin` and Linux `credential-data` are
+private local state, not source files or portable credentials. A standalone web
+development bridge reports when native secure persistence is unavailable.
 
 AI is optional and requires your own valid provider authorization. Account authorization is not an API key. Provider policies, available models, access and billing remain the provider's responsibility; Solara does not bypass them.
 

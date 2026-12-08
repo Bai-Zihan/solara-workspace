@@ -28,6 +28,8 @@ class EmbeddedApplicationsTest(unittest.TestCase):
         self.assertEqual(args[-1], str(path))
         self.assertIn("--reuse-window", args)
         self.assertIn("--ozone-platform=x11", args)
+        self.assertIn("--password-store=gnome-libsecret", args)
+        self.assertNotIn("--password-store=basic", args)
         self.assertIn("--proxy-server=http://127.0.0.1:12345", args)
         self.assertNotIn("--no-sandbox", args)
         self.assertNotIn("--disable-workspace-trust", args)

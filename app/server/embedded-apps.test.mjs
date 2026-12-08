@@ -56,6 +56,14 @@ test("first use lists missing apps and graphics packages but never silently inst
   assert.equal((await manager.launch("Ubuntu", { id: "firefox" })).session.app, "firefox");
 });
 
+test("only the editor offers missing secure keyring dependencies, without silently installing or blocking Firefox", async () => {
+  const f = fixture(); f.state.keyringReady = false; f.state.keyringPackages = ["gnome-keyring", "libsecret-1-0", "libglib2.0-bin"];
+  const result = await f.manager.launch("Ubuntu", { id: "vscode" });
+  assert.equal(result.launched, false); assert.deepEqual(result.plan.packages, f.state.keyringPackages);
+  assert.equal(f.calls.some(call => call.action === "install-embedded"), false);
+  assert.equal((await f.manager.launch("Ubuntu", { id: "firefox" })).launched, true);
+});
+
 test("installation approval is explicit, fresh, one-use, and bound to the exact package plan", async () => {
   const f = fixture({ graphicsReady: false, installed: false });
   const { plan } = await f.manager.launch("Ubuntu", { id: "vscode" });
@@ -127,6 +135,17 @@ test("session proxy lifetime follows the application and link failures expose on
   await new Promise(resolve => setImmediate(resolve)); assert.equal(session.linkError, "open-failed");
   assert.equal(session.publicView().network, "windows-proxy"); assert.doesNotMatch(JSON.stringify(session.publicView()), /private OAuth URL|github\.com/);
   session.dispose(); assert.equal(proxy.closed, true); assert.equal(session.state, "closed");
+});
+
+test("keyring startup failures are helpful but arbitrary helper error details remain private", async () => {
+  const safe = "Secure application sign-in storage could not be unlocked. Your existing data was not replaced.";
+  for (const message of [safe, "private credential material"]) {
+    const child = new EventEmitter(); child.stdin = new PassThrough(); child.stdout = new PassThrough(); child.stderr = new PassThrough();
+    const session = new EmbeddedSession("Ubuntu", "vscode", undefined, { spawn: () => child });
+    const rejected = assert.rejects(session.ready, error => error.message === (message === safe ? safe : "The application could not start inside Solara."));
+    child.stdout.write(JSON.stringify({ event: "error", error: message }) + "\n");
+    await rejected; await session.dispose();
+  }
 });
 
 test("session controls are fixed operations, distribution-bound, and never cached", async () => {

@@ -39,6 +39,58 @@ class FileTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.call("file_action", action="create-folder", path="~", name=name)
 
+    def test_desktop_reads_are_non_mutating_and_explicit_creation_uses_real_home_files(self):
+        result = self.call("list_directory", path="desktop:")
+        self.assertFalse(result["exists"])
+        self.assertTrue(result["writable"])
+        self.assertFalse((self.home / "Desktop").exists())
+        result = self.call("file_action", action="create-file", path="desktop:", name="notes.json", content="{}\n")
+        desktop = self.home / "Desktop"
+        self.assertEqual(result["path"], str(desktop / "notes.json"))
+        self.assertEqual(json.loads((desktop / "notes.json").read_text()), {})
+        self.call("file_action", action="create-folder", path="desktop:", name="project")
+        source = self.make("source.txt", "preserved")
+        copied = self.call("file_action", action="copy", items=[{"path": str(source)}], destination="desktop:")
+        self.assertTrue(copied["ok"])
+        self.assertEqual((desktop / "source.txt").read_text(), "preserved")
+        listing = self.call("list_directory", path="desktop:")
+        self.assertTrue(listing["exists"])
+        self.assertEqual({entry["name"] for entry in listing["entries"]}, {"notes.json", "project", "source.txt"})
+
+    def test_desktop_respects_xdg_localized_names_without_executing_shell_configuration(self):
+        config = self.home / ".config/user-dirs.dirs"
+        config.parent.mkdir()
+        config.write_text('IGNORED=$(touch "' + str(self.home / "must-not-exist") + '")\nXDG_DESKTOP_DIR="$HOME/Desk space"\n')
+        self.call("ensure_desktop")
+        self.assertTrue((self.home / "Desk space").is_dir())
+        self.assertFalse((self.home / "must-not-exist").exists())
+        self.assertFalse((self.home / "Desktop").exists())
+        for value in ('"$(touch /tmp/never-execute)"', '"$UNKNOWN/Desktop"', 'relative-path', '"unterminated'):
+            config.write_text("XDG_DESKTOP_DIR=" + value + "\n")
+            with self.assertRaises(ValueError):
+                self.call("list_directory", path="desktop:")
+        config.write_text('XDG_DESKTOP_DIR="$HOME"\n')
+        self.assertEqual(self.call("desktop_directory"), self.home / "Desktop")
+
+    def test_desktop_symlinks_and_external_xdg_paths_cannot_expand_the_write_boundary(self):
+        with tempfile.TemporaryDirectory(prefix="solara-desktop-outside-") as value:
+            outside = Path(value)
+            (outside / "preserve.txt").write_text("untouched")
+            (self.home / "Desktop").symlink_to(outside, target_is_directory=True)
+            result = self.call("list_directory", path="desktop:")
+            self.assertFalse(result["writable"])
+            with self.assertRaises(ValueError):
+                self.call("file_action", action="create-file", path="desktop:", name="blocked.txt")
+            self.assertEqual(list(outside.iterdir()), [outside / "preserve.txt"])
+
+    def test_invalid_desktop_creation_does_not_even_create_the_desktop_directory(self):
+        for name in ("../escape", "bad\0name"):
+            with self.assertRaises(ValueError):
+                self.call("file_action", action="create-file", path="desktop:", name=name)
+        with self.assertRaises(ValueError):
+            self.call("file_action", action="create-file", path="desktop:", name="too-large.txt", content="x" * (files.MAX_TEXT + 1))
+        self.assertFalse((self.home / "Desktop").exists())
+
     def test_copy_keep_both_and_batch_move(self):
         source = self.make()
         result = self.call("file_action", action="copy", path=str(source), destination="~")

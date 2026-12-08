@@ -17,6 +17,7 @@ Solara 是早期、本机、单用户桌面工具，不是经过完整安全审�
 - 工作区快照不保存或重放命令、AI 提示和任务执行请求。
 - 内嵌应用以普通 Linux 用户运行，保留应用沙箱和工作区信任。私有显示只使用受限 Unix socket，回环 WebSocket 检查来源和会话 capability，不将显示密码或 capability 写进工作区历史。
 - 内嵌应用的代理只连接已启用的受支持 Windows 本机 HTTP 代理，不开放局域网监听，不关闭 TLS 校验，不修改系统代理、证书或 VPN；网页和编辑器链接仅接受固定协议，临时关联不替换用户全局默认应用。
+- VS Code 的专用 Linux 密钥环使用非空随机解锁密码，Windows `safeStorage` 保护其持久副本。密码不经过 renderer、HTTP、进程参数或环境变量；加密不可用或数据损坏时不生成明文回退、不静默替换已有密钥。它不隔离同一 OS 用户下的恶意进程，也不代替磁盘加密或账号授权。
 - Windows 电脑控制使用固定 IPC 操作、参数校验和固定系统设置入口，不接受前端提供的任意程序或 PowerShell 命令。
 - Codex 使用专用 WSL profile、项目范围、只读/写入模式和可见审批；不复制 Windows Codex 的账号凭据，不持久化批准规则。
 
@@ -32,6 +33,7 @@ AI 是可选联网功能。开始会话前需同意向所选 provider 发送对�
 
 - API key、访问令牌、设备授权码、账号 `auth.json`、SSH/云凭据。
 - `.env`、`ai-credentials.bin`、原生 profile 或 WSL Codex profile。
+- `native-app-keys.bin`、应用 `credential-data`、`*.keyring`、浏览器和编辑器的私人配置及登录存储。
 - 未脱敏的命令输出、进程命令行、项目路径、数据库连接串和恢复草稿。
 
 `scripts/check-publication.mjs` 能拦截常见敏感文件、密钥样式、大文件和私人路径，但它不是完整的秘密检测器或安全审计。发布前仍需人工检查暂存区与截图；一旦真实凭据被公开，应立即撤销或轮换，而不是只删除当前文件。

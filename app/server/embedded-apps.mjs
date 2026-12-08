@@ -8,6 +8,11 @@ const sessionSource = readFileSync(new URL("./embedded_apps.py", import.meta.url
 const socketSource = readFileSync(new URL("./embedded_socket.py", import.meta.url), "utf8");
 const browserSource = readFileSync(new URL("./embedded_browser.py", import.meta.url), "utf8");
 const failure = "The application could not start inside Solara.";
+const safeStartupErrors = new Set([
+  "Secure application sign-in storage is unavailable. Your existing data was not replaced.",
+  "Secure application sign-in storage could not be unlocked. Your existing data was not replaced.",
+  "This Linux editor profile is already in use by another Solara session."
+]);
 const apps = new Set(["firefox", "vscode"]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -25,11 +30,13 @@ export function validateEmbeddedRequest(input) {
 }
 
 export class EmbeddedSession {
-  constructor(distro, app, path, { spawn = spawnLinuxHelper, proxy = null, profileHome } = {}) {
+  constructor(distro, app, path, { spawn = spawnLinuxHelper, proxy = null, profileHome, keyringPassword = null } = {}) {
+    if (keyringPassword !== null && (app !== "vscode" || typeof keyringPassword !== "string" || !/^[a-f0-9]{64}$/.test(keyringPassword))) throw new Error("Invalid private application credential storage.");
     this.id = randomUUID(); this.token = randomBytes(24).toString("hex"); this.distro = distro; this.app = app;
+    this.keyringEnabled = Boolean(keyringPassword);
     this.spawn = spawn; this.proxy = proxy; this.state = "starting"; this.pending = new Map(); this.viewers = new Set();
     this.ready = new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject; });
-    this.child = spawn(distro, "session", { id: app, browserSource, ...(proxy ? { proxyPort: proxy.port } : {}), ...(profileHome ? { profileHome } : {}), ...(path ? { path } : {}) }, sessionSource);
+    this.child = spawn(distro, "session", { id: app, browserSource, ...(keyringPassword ? { keyringPassword } : {}), ...(proxy ? { proxyPort: proxy.port } : {}), ...(profileHome ? { profileHome } : {}), ...(path ? { path } : {}) }, sessionSource);
     this.child.stdin.on("error", () => this.exited(failure));
     this.child.stderr.on("data", () => {});
     let buffer = "";
@@ -50,12 +57,13 @@ export class EmbeddedSession {
   receive(message) {
     if (message.event === "ready") {
       if (this.state !== "starting" || !/^\/tmp\/solara-display-[\w-]+\/display\.sock$/.test(message.socket || "") || !/^[a-f0-9]{8}$/.test(message.password || "")) throw new Error(failure);
+      if (this.keyringEnabled && message.keyring !== true) throw new Error(failure);
       this.socket = message.socket; this.password = message.password; this.path = message.path; this.directory = message.directory;
       this.state = "running"; clearTimeout(this.timer); this.resolve(this);
     } else if (message.event === "open-url") {
       try { Promise.resolve(this.onBrowserUrl?.(validateApplicationUrl(message.url))).catch(() => { this.linkError ||= "open-failed"; }); }
       catch { this.linkError = "open-failed"; }
-    } else if (message.event === "error") this.exited(failure);
+    } else if (message.event === "error") this.exited(safeStartupErrors.has(message.error) ? message.error : failure);
     else if (message.event === "exited") this.exited();
     else if (this.pending.has(message.request)) {
       const request = this.pending.get(message.request); this.pending.delete(message.request); clearTimeout(request.timer);
@@ -64,7 +72,7 @@ export class EmbeddedSession {
   }
   publicView() {
     return { id: this.id, app: this.app, distro: this.distro, state: this.state, token: this.token,
-      password: this.password, activation: this.activation || 0, network: this.proxy ? "windows-proxy" : "linux", ...(this.path ? { path: this.path } : {}) };
+      password: this.password, activation: this.activation || 0, network: this.proxy ? "windows-proxy" : "linux", ...(this.app === "vscode" ? { credentialStore: this.keyringEnabled ? "encrypted" : "unavailable" } : {}), ...(this.path ? { path: this.path } : {}) };
   }
   command(action, options = {}) {
     if (this.state !== "running") return Promise.reject(new Error("This application session is no longer running."));
@@ -84,17 +92,26 @@ export class EmbeddedSession {
     this.pending.clear();
     for (const viewer of this.viewers) viewer.close();
   }
-  dispose() { this.child.stdin.end(); this.exited(); }
+  dispose() {
+    if (this.disposing) return this.disposing;
+    this.child.stdin.end(); this.exited();
+    this.disposing = this.child.exitCode === null ? new Promise(resolve => {
+      const timer = setTimeout(() => { this.child.kill(); resolve(); }, 9000);
+      this.child.once("exit", () => { clearTimeout(timer); resolve(); });
+    }) : Promise.resolve();
+    return this.disposing;
+  }
 }
 
 export class EmbeddedApps {
   constructor({ linux = (distro, action, options = {}, settings = {}) => callLinuxHelper(distro, action, options, linuxSource, settings),
-    makeSession, readProxy = readWindowsApplicationProxy, now = Date.now } = {}) {
+    makeSession, readProxy = readWindowsApplicationProxy, keyringPassword = async () => null, now = Date.now } = {}) {
     makeSession ||= async (distro, app, path) => {
+      const password = app === "vscode" ? await keyringPassword(distro) : null;
       const configuration = await readProxy();
       const proxy = configuration ? new ApplicationProxy(distro, configuration) : null;
       if (proxy) await proxy.ready;
-      try { return new EmbeddedSession(distro, app, path, { proxy }); }
+      try { return new EmbeddedSession(distro, app, path, { proxy, keyringPassword: password }); }
       catch (error) { proxy?.dispose(); throw error; }
     };
     Object.assign(this, { linux, makeSession, now }); this.sessions = new Map(); this.plans = new Map(); this.installing = new Set(); this.opening = new Map();
@@ -104,7 +121,7 @@ export class EmbeddedApps {
     const state = await this.linux(distro, "status");
     return { distro, graphicsReady: state.graphicsReady, apps: [...apps].map(id => ({ id, installed: Boolean(state[id]), provider: "linux-embedded", canInstall: state.canInstall })) };
   }
-  packages(state, id) { return [...(state.graphicsReady ? [] : state.graphicsPackages || []), ...(!state[id] ? [id === "vscode" ? "code" : "firefox"] : [])]; }
+  packages(state, id) { return [...(state.graphicsReady ? [] : state.graphicsPackages || []), ...(id === "vscode" && state.keyringReady === false ? state.keyringPackages || [] : []), ...(!state[id] ? [id === "vscode" ? "code" : "firefox"] : [])]; }
   async launch(distro, input) {
     validateEmbeddedRequest(input);
     if (this.disposed) throw new Error("This application session is no longer running.");
@@ -171,7 +188,7 @@ export class EmbeddedApps {
     if (!session || session.distro !== distro) throw new Error("This application session is no longer running.");
     return session;
   }
-  dispose() { this.disposed = true; for (const session of this.sessions.values()) session.dispose(); }
+  dispose() { this.disposed = true; return Promise.allSettled([...this.sessions.values()].map(session => session.dispose())); }
 }
 
 export function createEmbeddedAppsRouter({ manager = new EmbeddedApps(), getDistro, readBody, json }) {

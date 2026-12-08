@@ -79,6 +79,12 @@ export function createFilesRouter({ getDistro, readBody, json, testHome }) {
       const body = read ? {} : JSON.parse(await readBody(req, url.pathname === "/api/files/write" ? 4 * 1024 * 1024 : undefined) || "{}");
       const distro = await getDistro(read ? url.searchParams.get("distro") : body.distro);
       const options = testHome ? { testHome } : {};
+      if (url.pathname === "/api/files/desktop") {
+        if (!read && (req.method !== "POST" || Object.keys(body).some(key => key !== "distro"))) throw new Error("Invalid desktop directory request.");
+        if (req.method !== "GET" && req.method !== "POST") throw new Error("Unsupported request");
+        json(res, 200, { ...await callFiles(distro, read ? "list" : "ensure-desktop", { ...options, path: "desktop:" }), distro });
+        return true;
+      }
       if (read) {
         options.path = url.searchParams.get("path") || "~";
         if (url.pathname === "/api/files/content") {

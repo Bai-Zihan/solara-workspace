@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import shlex
 import stat
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import uuid
 
 MAX_TEXT = 1024 * 1024
 TRASH = "trash:"
+DESKTOP = "desktop:"
 
 
 def emit(value):
@@ -31,6 +33,59 @@ def inside(path, root):
 
 def home_path(options):
     return Path(options.get("testHome") or Path.home()).resolve()
+
+
+def desktop_directory(options):
+    home = home_path(options)
+    config_home = home / ".config" if options.get("testHome") else Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
+    config = config_home / "user-dirs.dirs"
+    if config.is_file():
+        if config.stat().st_size > 65536:
+            raise ValueError("The Linux desktop directory configuration is invalid.")
+        try:
+            lines = config.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeError):
+            raise ValueError("The Linux desktop directory configuration is invalid.")
+        for line in lines:
+            match = re.match(r"^\s*XDG_DESKTOP_DIR\s*=\s*(.*)$", line)
+            if not match:
+                continue
+            try:
+                values = shlex.split(match[1], comments=True)
+            except ValueError:
+                values = []
+            if len(values) != 1:
+                raise ValueError("The Linux desktop directory configuration is invalid.")
+            value = values[0]
+            for prefix in ("${HOME}", "$HOME"):
+                if value == prefix or value.startswith(prefix + "/"):
+                    value = str(home) + value[len(prefix):]
+                    break
+            if not value or re.search(r"[\x00-\x1f$`]", value) or not Path(value).is_absolute():
+                raise ValueError("The Linux desktop directory configuration is invalid.")
+            path = Path(value).resolve()
+            # XDG uses the home directory to disable desktop icons, not to expose all home files.
+            return (home / "Desktop").resolve() if path == home else path
+    return (home / "Desktop").resolve()
+
+
+def desktop_writable(path, options):
+    home = home_path(options)
+    if not inside(path, home) or path == home or inside(path, trash_root(options).resolve()):
+        return False
+    parent = path
+    while not parent.exists() and parent != home:
+        parent = parent.parent
+    return parent.is_dir() and os.access(parent, os.W_OK | os.X_OK)
+
+
+def ensure_desktop(options):
+    path = desktop_directory(options)
+    if not desktop_writable(path, options):
+        raise ValueError("File changes are limited to the Linux home directory")
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = writable_path(str(path), options, leaf=False)
+    return {"ok": True, "path": str(path), "message": "Desktop folder ready"}
 
 
 def trash_root(options):
@@ -48,6 +103,8 @@ def expand_path(value, options):
     if not isinstance(value, str) or not value or "\0" in value or len(value) > 4096:
         raise ValueError("Invalid file path")
     home = home_path(options)
+    if value == DESKTOP:
+        return desktop_directory(options)
     if value == "~":
         return home
     if value.startswith("~/"):
@@ -182,6 +239,12 @@ def directory_result(location, options, entries, **extra):
 def list_directory(options):
     if options.get("path") == TRASH:
         return list_trash(options)
+    if options.get("path") == DESKTOP:
+        desktop = desktop_directory(options)
+        if not desktop.exists():
+            return directory_result(desktop, options, [], desktop=True, exists=False, writable=desktop_writable(desktop, options), totalEntries=0, truncated=False)
+        result = list_directory({**options, "path": str(desktop)})
+        return {**result, "desktop": True, "exists": True}
     path = expand_path(options.get("path") or "~", options).resolve(strict=True)
     if not path.is_dir():
         raise ValueError("This location is not a directory")
@@ -227,8 +290,13 @@ def selected_items(options, mutation=False):
 def file_action(options):
     action = options.get("action")
     if action in ("create-folder", "create-file"):
+        name = name_component(options.get("name"))
+        if action == "create-file" and (not isinstance(options.get("content", ""), str) or len(options.get("content", "").encode("utf-8")) > MAX_TEXT):
+            raise ValueError("New text files are limited to 1 MiB")
+        if options.get("path") == DESKTOP:
+            ensure_desktop(options)
         parent = writable_path(options["path"], options, leaf=False)
-        path = parent / name_component(options.get("name"))
+        path = parent / name
         if action == "create-folder":
             path.mkdir()
         else:
@@ -249,6 +317,8 @@ def file_action(options):
     if action not in ("copy", "move"):
         raise ValueError("Unsupported file operation")
     sources = selected_items(options, action == "move")
+    if options.get("destination") == DESKTOP:
+        ensure_desktop(options)
     destination = writable_path(options.get("destination"), options, leaf=False)
     if not destination.is_dir():
         raise ValueError("Paste destination is not a directory")
@@ -529,7 +599,7 @@ def main(action, options):
     if action == "stream":
         stream_file(options)
         return
-    handlers = {"list": list_directory, "action": file_action, "trash-action": trash_action,
+    handlers = {"list": list_directory, "ensure-desktop": ensure_desktop, "action": file_action, "trash-action": trash_action,
                 "info": file_info, "write": write_file, "open": open_file, "launch-app": launch_app}
     if action not in handlers:
         raise ValueError("Unknown file operation")

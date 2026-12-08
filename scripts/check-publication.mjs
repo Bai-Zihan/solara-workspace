@@ -11,7 +11,7 @@ const entries = git(["ls-files", "--stage", "-z"]).split("\0").filter(Boolean).m
 });
 if (!entries.length) throw new Error("No tracked files. Stage the intended public source before running this check.");
 const names = new Set(entries.map(item => item.name)), problems = [];
-const forbidden = /(?:^|\/)(?:node_modules|dist|release|work|outputs|coverage|__pycache__|\.codex|\.aws|\.ssh|\.solara|editor-drafts)(?:\/|$)|^app\/server\/bin\/runtime(?:\/|-)|(?:^|\/)(?:auth\.json|ai-credentials\.bin|language\.json|window-state\.json)$|\.(?:log|tgz|zip|pem|key|pfx|p12)$/i;
+const forbidden = /(?:^|\/)(?:node_modules|dist|release|work|outputs|coverage|__pycache__|\.codex|\.aws|\.ssh|\.solara|editor-drafts|credential-data)(?:\/|$)|^app\/server\/bin\/runtime(?:\/|-)|(?:^|\/)(?:auth\.json|ai-credentials\.bin|native-app-keys\.bin(?:\.[a-f0-9-]+\.tmp)?|language\.json|window-state\.json)$|\.(?:log|tgz|zip|pem|key|keyring|pfx|p12)$/i;
 const secrets = [
   ["possible provider key", /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{24,}\b/g],
   ["possible GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b/g],

@@ -96,7 +96,7 @@ export interface StatusPayload {
 export type DesktopAppId = "firefox" | "vscode";
 export interface DesktopAppRequest { id: DesktopAppId; distro: string; path?: string; key: string }
 export interface DesktopAppPlan { token: string; id: DesktopAppId; provider: "linux" | "windows-wsl" | "linux-embedded"; distro: string; packages?: string[] }
-export interface NativeAppSession { id: string; app: DesktopAppId; distro: string; state: "running"; token: string; password: string; path?: string; activation?: number; network?: "windows-proxy" | "linux" }
+export interface NativeAppSession { id: string; app: DesktopAppId; distro: string; state: "running"; token: string; password: string; path?: string; activation?: number; network?: "windows-proxy" | "linux"; credentialStore?: "encrypted" | "unavailable" }
 export type NativeAppLinkError = "firefox-required" | "open-failed";
 export interface DesktopAppLaunchResult { launched: boolean; provider?: "linux" | "windows-wsl" | "linux-embedded"; plan?: DesktopAppPlan; session?: NativeAppSession; filePath?: string }
 
@@ -160,6 +160,8 @@ export interface DirectoryPayload {
   revision?: string;
   truncated?: boolean;
   totalEntries?: number;
+  desktop?: boolean;
+  exists?: boolean;
 }
 
 export type FileAction = "create-folder" | "create-file" | "rename" | "trash" | "copy" | "move";

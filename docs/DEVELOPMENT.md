@@ -39,6 +39,7 @@ scripts/               公开仓库文件、凭据样式和文档链接检查
 | 独立后台任务 | `~/.local/state/solara/jobs`；元数据、滚动日志与退出状态 |
 | Codex | `~/.local/state/solara/codex`；独立 runtime 与分 provider profile，不替换用户全局 Codex |
 | 内嵌 Firefox/VS Code | `~/.local/share/solara-workspace/applications/`；应用配置与用户选择保留，私有显示和代理随所属客户端会话结束 |
+| 原生应用密钥环 | Windows profile 中的 `native-app-keys.bin` 加密解锁密码；Linux VS Code profile 中 `credential-data/keyrings` 保存加密密钥环，不属于工作区恢复或公开源码 |
 
 默认应用不是多用户隔离容器。可信本机进程仍属于威胁边界之外；更多限制见 [SECURITY.md](../SECURITY.md)。
 
@@ -76,6 +77,8 @@ npm.cmd test
 运行后不要把这些环境开关长期设成全局。部分集成测试固定使用名为 `Ubuntu` 的发行版；不要把环境变量当作已经支持任意发行版的保证。GUI 交互、原生重启、IME 和模型在线测试应单独注明，不能用纯单元测试冒充。
 
 仅验证代理传输可运行 `$env:SOLARA_TEST_WSL = '1'` 后的 `node --test server/application-proxy.integration.test.mjs`，无需模型账号或外网：测试使用本机临时 echo 服务检查多连接大数据、流控和 EOF。Linux 私有入口与启动参数测试可在 WSL 的 `app` 目录运行 `python3 -m unittest server/embedded_apps_test.py`，不启动真实图形应用、不登录账号。
+
+同一 WSL 开关可运行 `node --test server/app-keyring.integration.test.mjs`，验证临时密钥环的合成凭据跨 D-Bus 重开恢复。安装真实图形依赖及 Linux VS Code 后，另设 `$env:SOLARA_TEST_NATIVE_APPS = '1'`，运行 `node --test server/vscode-storage.integration.test.mjs`；它使用独立配置和测试扩展验证真正的 VS Code SecretStorage 跨重开，不读取或登录真实账号。图形与密钥环依赖未就绪时不要启用此开关。
 
 ### GUI 测试建议
 

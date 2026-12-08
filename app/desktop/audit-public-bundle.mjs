@@ -37,9 +37,9 @@ export async function auditPublicBundle(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const file = path.join(directory, entry.name);
       const relative = path.relative(app, file).replaceAll("\\", "/");
-      if (entry.isSymbolicLink() || /(^|\/)(node_modules|work|release|\.git|\.codex|\.aws|\.ssh|editor-drafts|__pycache__)(\/|$)/i.test(relative)
-          || /(^|\/)(auth\.json|ai-credentials\.bin|language\.json|window-state\.json|\.env(?:\..*)?)$/i.test(relative)
-          || /\.(?:log|pem|key|pfx|p12|mp4|webm|test\.mjs)$|_test\.py$/i.test(relative)) throw new Error(`Private or unexpected release file: ${relative}`);
+      if (entry.isSymbolicLink() || /(^|\/)(node_modules|work|release|\.git|\.codex|\.aws|\.ssh|editor-drafts|credential-data|__pycache__)(\/|$)/i.test(relative)
+          || /(^|\/)(auth\.json|ai-credentials\.bin|native-app-keys\.bin(?:\.[a-f0-9-]+\.tmp)?|language\.json|window-state\.json|\.env(?:\..*)?)$/i.test(relative)
+          || /\.(?:log|pem|key|keyring|pfx|p12|mp4|webm|test\.mjs)$|_test\.py$/i.test(relative)) throw new Error(`Private or unexpected release file: ${relative}`);
       if (entry.isDirectory()) { await walk(file); continue; }
       if (!entry.isFile()) throw new Error(`Unexpected file type: ${relative}`);
       if (relative.startsWith("server/bin/runtime/") && !runtimeFiles.has(relative)) throw new Error(`Unexpected runtime file: ${relative}`);

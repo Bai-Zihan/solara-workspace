@@ -1,4 +1,5 @@
 import hashlib
+import ctypes.util
 import json
 import os
 import platform
@@ -17,6 +18,7 @@ from pathlib import Path
 MOZILLA_FINGERPRINT = "35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3"
 DOWNLOAD_HOSTS = {"packages.mozilla.org", "update.code.visualstudio.com", "vscode.download.prss.microsoft.com", "az764295.vo.msecnd.net"}
 GRAPHICS_PACKAGES = ["tigervnc-standalone-server", "tigervnc-tools", "openbox", "xauth", "wmctrl", "dbus-x11", "fonts-dejavu-core", "fonts-noto-cjk"]
+KEYRING_PACKAGES = ["gnome-keyring", "libsecret-1-0", "libglib2.0-bin"]
 
 
 def executable(paths):
@@ -27,8 +29,10 @@ def status():
     release = platform.freedesktop_os_release()
     supported = "debian" in (release.get("ID", "") + " " + release.get("ID_LIKE", "")).split() or release.get("ID") == "ubuntu"
     graphics = all(shutil.which(name) for name in ["Xtigervnc", "tigervncpasswd", "openbox", "xauth", "wmctrl", "dbus-run-session"])
+    keyring = bool(shutil.which("gnome-keyring-daemon") and shutil.which("gdbus") and ctypes.util.find_library("secret-1"))
     return {"wslg": Path("/mnt/wslg").is_dir() and bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
             "graphicsReady": graphics, "graphicsPackages": [] if graphics else GRAPHICS_PACKAGES,
+            "keyringReady": keyring, "keyringPackages": [] if keyring else KEYRING_PACKAGES,
             "canInstall": supported and bool(shutil.which("apt-get")),
             "firefox": executable(["/usr/bin/firefox", "/snap/bin/firefox"]),
             "vscode": executable(["/usr/share/code/code", "/snap/bin/code"])}
@@ -191,13 +195,16 @@ def main(action, options):
             raise ValueError("Application installation requires explicit confirmation.")
         if os.geteuid() != 0 or not status()["canInstall"]:
             raise ValueError("Automatic application installation currently supports Ubuntu and Debian with APT.")
-        if not status()["graphicsReady"]:
+        current = status()
+        packages = ([] if current["graphicsReady"] else GRAPHICS_PACKAGES) + (KEYRING_PACKAGES if options["id"] == "vscode" and not current.get("keyringReady") else [])
+        if packages:
             env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
             apt = ["apt-get", "-o", "DPkg::Lock::Timeout=120"]
             run(apt + ["update"], env=env)
-            run(apt + ["install", "-y", "--no-install-recommends"] + GRAPHICS_PACKAGES, env=env)
+            run(apt + ["install", "-y", "--no-install-recommends"] + packages, env=env)
         result = install(options)
-        if not status()["graphicsReady"]:
+        ready = status()
+        if not ready["graphicsReady"] or options["id"] == "vscode" and not ready.get("keyringReady"):
             raise ValueError("The Linux application display components are not ready.")
         return result
     raise ValueError("Unknown desktop application operation.")

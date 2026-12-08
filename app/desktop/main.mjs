@@ -9,6 +9,7 @@ import { resolveStartupProxy } from "./startup.mjs";
 import { createDraftHost } from "./drafts.mjs";
 import { createEditorKeyHost } from "./editor-keys.mjs";
 import { createHostControlsHost } from "./host-controls.mjs";
+import { createApplicationKeyringHost } from "./app-keyring.mjs";
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(directory, "..");
@@ -27,6 +28,7 @@ createDraftHost({ userData, ipcMain, window: () => mainWindow });
 const editorKeys = createEditorKeyHost({ ipcMain, window: () => mainWindow });
 const hostControls = createHostControlsHost({ ipcMain, window: () => mainWindow, shell, base });
 const aiHost = createNativeAiHost({ ipcMain, safeStorage, shell, userData, base, window: () => mainWindow, bridge: () => bridge });
+const appKeyringHost = createApplicationKeyringHost({ userData, safeStorage, bridge: () => bridge });
 
 function log(value) {
   try {
@@ -63,7 +65,7 @@ async function health() {
     throw new Error(t("Could not connect to the local service. Check port usage and retry."), { cause: error });
   }
   const value = await response.json().catch(() => null);
-  if (!response.ok || !isSolaraBridge(value) || value.features?.embeddedApps !== true || value.features?.nativeAppNetwork !== true) throw new Error(t("The local port is used by another program or an older Solara. That program was not stopped; close the older service and reopen Solara."));
+  if (!response.ok || !isSolaraBridge(value) || value.features?.embeddedApps !== true || value.features?.nativeAppNetwork !== true || value.features?.nativeAppKeyring !== true || value.features?.desktopFiles !== true) throw new Error(t("The local port is used by another program or an older Solara. That program was not stopped; close the older service and reopen Solara."));
   return value;
 }
 
@@ -77,7 +79,8 @@ async function startBridge() {
     cwd: root, stdio: "pipe", serviceName: "Solara WSL Bridge",
     env: { ...process.env, SOLARA_API_PORT: new URL(base).port, SOLARA_DESKTOP: "1", ...(proxyMatch ? { SOLARA_AI_PROXY: JSON.stringify({ host: proxyMatch[1], port: Number(proxyMatch[2]) }) } : {}) }
   });
-  bridge.on("message", message => aiHost.receive(message));
+  const owner = bridge;
+  bridge.on("message", message => { aiHost.receive(message); appKeyringHost.receive(message, owner); });
   let exited = false;
   bridge.stdout.on("data", value => log(value.toString()));
   bridge.stderr.on("data", value => log(value.toString()));
@@ -174,7 +177,7 @@ async function stopBridge() {
   if (!bridge) return;
   const child = bridge; bridge = null;
   await new Promise(resolve => {
-    const timer = setTimeout(() => { child.kill(); resolve(); }, 4500);
+    const timer = setTimeout(() => { child.kill(); resolve(); }, 12000);
     child.once("exit", () => { clearTimeout(timer); resolve(); });
     try { child.postMessage({ type: "shutdown" }); } catch { child.kill(); clearTimeout(timer); resolve(); }
   });

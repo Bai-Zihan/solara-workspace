@@ -19,7 +19,8 @@ Solara 将图形化操作、真实 Linux 终端和可选的 Codex 助手放在�
 | 功能 | 当前能力 |
 | --- | --- |
 | 桌面与多窗口 | 窗口拖动、缩放、最大化、全屏、托盘、Dock、快捷方式槽位调整、中英文界面 |
-| 电脑控制（源码版） | 顶栏与设置中的音量、静音、硬件支持时的亮度、无线网络连接、蓝牙开关与配对；全屏入口与 F11；飞行模式及部分设备连接调用 Windows 系统页面 |
+| 真实桌面目录 | XDG/`~/Desktop` 文件展示、右键新建文件与目录、默认打开方式、复制粘贴和槽位恢复 |
+| 电脑控制 | 顶栏与设置中的音量、静音、硬件支持时的亮度、无线网络连接、蓝牙开关与配对；全屏入口与 F11；飞行模式及部分设备连接调用 Windows 系统页面 |
 | 文件管理 | 真实 Linux 文件浏览、多选、复制剪切粘贴、内部拖放、右键新建与文本文件类型选择、默认打开方式、重命名、回收站和媒体预览 |
 | 最近使用 | 按实际打开记录排序，支持重开、定位、移出记录和清空历史 |
 | 编辑器 | Vim 优先键位、语法高亮、图形查找替换、跳转行号、字号、本地草稿恢复和磁盘版本冲突检查 |
@@ -27,7 +28,7 @@ Solara 将图形化操作、真实 Linux 终端和可选的 Codex 助手放在�
 | 终端与任务 | 真实 PTY、交互程序、Ctrl+C、窗口重连、独立后台任务、日志和进程管理 |
 | 操作中心 | 端口与归属程序、systemd 服务、磁盘用量、项目脚本的结构化 GUI |
 | 应用与容器 | APT 搜索和依赖模拟、安装与更新、WSLg 启动、已有 Docker/Podman 容器控制 |
-| 内嵌 Linux 应用（源码版） | 原生 Firefox、VS Code 在 Solara 窗口中显示；缺失时确认安装、本机 Windows HTTP 代理转发、网页与编辑器回调路由 |
+| 内嵌 Linux 应用 | 原生 Firefox、VS Code 在 Solara 窗口中显示；缺失时确认安装、本机 Windows HTTP 代理转发、网页与编辑器回调路由、加密登录存储 |
 | 壁纸与主题 | 本地图片/视频导入、循环视频、静态回退、暂停控制、自动提取主题色 |
 | 可选 AI | 内嵌 WSL Codex，支持账号授权、OpenAI/DeepSeek API 配置、项目范围与审批 |
 
@@ -35,9 +36,9 @@ Solara 将图形化操作、真实 Linux 终端和可选的 Codex 助手放在�
 
 ## 快速开始
 
-**直接使用：**从 [v0.1.0-alpha.1 预览版](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.1) 下载 Windows x64 便携 ZIP，完整解压后打开 `Solara.exe`。便携包不需要另装 Node.js；发布页附有 SHA-256 校验值。它是未签名的早期预览版，没有自动更新。详见[便携版指南](docs/PORTABLE.md)。
+**直接使用：**从 [v0.1.0-alpha.2 预览版](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.2) 下载 Windows x64 便携 ZIP，完整解压后打开 `Solara.exe`。便携包不需要另装 Node.js；发布页附有 SHA-256 校验值。它是未签名的早期预览版，没有自动更新。详见[便携版指南](docs/PORTABLE.md)和[本版更新说明](docs/releases/v0.1.0-alpha.2.md)。
 
-`main` 分支包含预览版发布后的功能更新；推送源码不会自动更新既有 Release 附件。使用上述源码版新功能时，请从当前源码构建。
+`v0.1.0-alpha.2` 已包含上表中的桌面目录、电脑控制和内嵌应用功能。后续 `main` 分支可能继续更新；推送源码不会自动替换既有 Release 附件。
 
 **从源码启动：**先确认 Windows 上安装了 Git、Node.js 24 LTS，以及可以正常启动的 WSL 2 Ubuntu。Ubuntu 中需要 Python 3；包管理使用 APT，服务管理需要 systemd。内嵌 Firefox/VS Code 使用确认安装的私有图形组件；其他外部 Linux 图形应用使用 WSLg。
 

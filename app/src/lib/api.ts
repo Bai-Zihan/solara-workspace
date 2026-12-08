@@ -100,6 +100,14 @@ export function getFileInfo(path: string, distro?: string | null) {
   return requestJson<FilePreviewPayload>(`/api/files/info?${params}`);
 }
 
+export function getDesktopDirectory(distro: string) {
+  return requestJson<DirectoryPayload>(`/api/files/desktop?distro=${encodeURIComponent(distro)}`);
+}
+
+export function ensureDesktopDirectory(distro: string) {
+  return runtimePost<FileActionResult>("/api/files/desktop", { distro });
+}
+
 export function saveFile(path: string, content: string, version: string, distro?: string | null) {
   return runtimePost<FilePreviewPayload>("/api/files/write", { path, content, version, distro });
 }

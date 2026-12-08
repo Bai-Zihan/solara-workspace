@@ -11,9 +11,10 @@ import editor from "./locales/editor.mjs";
 import workbench from "./locales/workbench.mjs";
 import computer from "./locales/computer.mjs";
 import apps from "./locales/apps.mjs";
+import desktopFiles from "./locales/desktop-files.mjs";
 
 export const languages = Object.freeze(["zh-CN", "en"]);
-export const messages = [...common, ...files, ...assistant, ...operations, ...runtime, ...desktop, ...software, ...wallpaper, ...backend, ...editor, ...workbench, ...computer, ...apps];
+export const messages = [...common, ...files, ...assistant, ...operations, ...runtime, ...desktop, ...software, ...wallpaper, ...backend, ...editor, ...workbench, ...computer, ...apps, ...desktopFiles];
 export const isLanguage = value => languages.includes(value);
 const aliases = new Map();
 for (const entry of messages) for (const text of [entry[0], entry[1], ...(entry[2]?.aliases || [])]) if (!aliases.has(text)) aliases.set(text, entry);

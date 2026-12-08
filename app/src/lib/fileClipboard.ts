@@ -20,6 +20,8 @@ export function useFileClipboard() {
   return useSyncExternalStore(subscribe, () => snapshot);
 }
 
+export function getFileClipboard() { return snapshot; }
+
 export function selectFiles(entries: DirectoryEntry[]): FileSelection[] {
   return entries.map(({ path, identity }) => ({ path, identity }));
 }

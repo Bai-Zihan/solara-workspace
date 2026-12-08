@@ -2,6 +2,7 @@ import fcntl
 import configparser
 import json
 import os
+import re
 import secrets
 import selectors
 import signal
@@ -40,11 +41,15 @@ class Session:
         self.proxy_port = options.get("proxyPort")
         if self.proxy_port is not None and (type(self.proxy_port) is not int or not 1 <= self.proxy_port <= 65535):
             raise ValueError("Invalid local application proxy.")
+        self.keyring_password = options.pop("keyringPassword", None)
+        if self.keyring_password is not None and (self.identifier != "vscode" or not isinstance(self.keyring_password, str) or not re.fullmatch(r"[a-f0-9]{64}", self.keyring_password)):
+            raise ValueError("Invalid private application credential storage.")
         self.browser_source = options.get("browserSource", "")
         self.temporary = tempfile.TemporaryDirectory(prefix="solara-display-")
         self.directory = Path(self.temporary.name)
         self.processes = []
         self.lock = None
+        self.profile_lock = None
         self.browser = None
         self.mime_path = None
         self.mime_identity = None
@@ -109,6 +114,14 @@ class Session:
         self.env["XDG_DATA_DIRS"] = str(share) + os.pathsep + self.env.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
 
     def start(self):
+        self.profile = (self.profile_home or Path.home() / ".local/share/solara-workspace/applications") / self.identifier
+        self.profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self.identifier == "vscode":
+            self.profile_lock = os.open(str(self.profile / ".solara-session.lock"), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            try:
+                fcntl.flock(self.profile_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("This Linux editor profile is already in use by another Solara session.")
         for number in range(100, 1000):
             # These per-user locks serialize Solara sessions, not other X servers.
             lock_path = Path(tempfile.gettempdir()) / ("solara-display-" + str(os.getuid()) + "-" + str(number) + ".lock")
@@ -145,13 +158,20 @@ class Session:
                 raise ValueError("The private Linux application display could not start.")
             time.sleep(0.05)
         self.setup_links()
+        bus_env = dict(self.env)
+        if self.identifier == "vscode":
+            # Auto-activated credential services must not open the user's global keyrings.
+            bus_env["XDG_DATA_HOME"] = str(self.profile / "credential-data")
         self.bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"], stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.PIPE, stderr=self.log, env=self.env, start_new_session=True)
+                                    stdout=subprocess.PIPE, stderr=self.log, env=bus_env, start_new_session=True)
         self.processes.append(self.bus)
         address = self.bus.stdout.readline().decode().strip()
         if not address.startswith("unix:"):
             raise ValueError("The private Linux application display could not start.")
         self.env["DBUS_SESSION_BUS_ADDRESS"] = address
+        keyring = self.keyring_password is not None
+        if keyring:
+            self.start_keyring()
         config = self.directory / "openbox.xml"
         config.write_text('<openbox_config xmlns="http://openbox.org/3.4/rc"><focus><focusNew>yes</focusNew></focus><applications><application type="normal"><decor>no</decor><maximized>yes</maximized></application></applications></openbox_config>')
         self.manager = self.spawn(["openbox", "--config-file", str(config)])
@@ -160,23 +180,55 @@ class Session:
             if self.manager.poll() is not None or time.monotonic() > deadline:
                 raise ValueError("The private Linux window manager could not start.")
             time.sleep(0.05)
-        self.profile = (self.profile_home or Path.home() / ".local/share/solara-workspace/applications") / self.identifier
-        self.profile.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.application = self.spawn(self.app_args(self.target))
         time.sleep(0.5)
         if self.application.poll() not in (None, 0):
             raise ValueError("The application could not start inside Solara.")
-        return {"socket": self.socket, "password": password, "path": str(self.target) if self.target else None,
+        return {"socket": self.socket, "password": password, "keyring": keyring, "path": str(self.target) if self.target else None,
                 "directory": self.target.is_dir() if self.target else None}
+
+    def start_keyring(self):
+        data = self.profile / "credential-data"
+        for directory in (data, data / "keyrings", self.directory / "keyring-control", self.directory / "keyring-runtime"):
+            if directory.is_symlink():
+                raise ValueError("Secure application sign-in storage is unavailable. Your existing data was not replaced.")
+            directory.mkdir(mode=0o700, exist_ok=True)
+            if not directory.is_dir() or directory.stat().st_uid != os.getuid():
+                raise ValueError("Secure application sign-in storage is unavailable. Your existing data was not replaced.")
+            directory.chmod(0o700)
+        environment = {**self.env, "XDG_DATA_HOME": str(data), "XDG_RUNTIME_DIR": str(self.directory / "keyring-runtime")}
+        for key in ("GNOME_KEYRING_CONTROL", "GNOME_KEYRING_PID"):
+            environment.pop(key, None)
+        process = subprocess.Popen(["gnome-keyring-daemon", "--foreground", "--unlock", "--components=secrets", "--control-directory", str(self.directory / "keyring-control")],
+                                   stdin=subprocess.PIPE, stdout=self.log, stderr=self.log, env=environment, start_new_session=True)
+        self.processes.append(process)
+        try:
+            process.stdin.write(self.keyring_password.encode("ascii"))
+            process.stdin.close()
+        finally:
+            self.keyring_password = None
+        deadline = time.monotonic() + 10
+        while process.poll() is None and time.monotonic() < deadline:
+            owner = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus", "--method", "org.freedesktop.DBus.NameHasOwner", "org.freedesktop.secrets"],
+                                   env=self.env, capture_output=True, text=True, timeout=3)
+            if owner.returncode or owner.stdout.strip() != "(true,)":
+                time.sleep(0.1)
+                continue
+            probe = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.secrets", "--object-path", "/org/freedesktop/secrets/collection/login", "--method", "org.freedesktop.DBus.Properties.Get", "org.freedesktop.Secret.Collection", "Locked"],
+                                   env=self.env, capture_output=True, text=True, timeout=3)
+            if probe.returncode == 0 and probe.stdout.strip() == "(<false>,)":
+                return
+            time.sleep(0.1)
+        raise ValueError("Secure application sign-in storage could not be unlocked. Your existing data was not replaced.")
 
     def app_args(self, target, reuse=False):
         if self.identifier == "firefox":
             return ["/usr/bin/firefox", "--new-instance", "--profile", str(self.profile), "--new-window", "about:blank"]
-        return ["/usr/share/code/code", "--ozone-platform=x11", "--reuse-window" if reuse else "--new-window", "--user-data-dir", str(self.profile), "--extensions-dir", str(self.profile / "extensions"),
+        return ["/usr/share/code/code", "--ozone-platform=x11", "--password-store=gnome-libsecret", "--reuse-window" if reuse else "--new-window", "--user-data-dir", str(self.profile), "--extensions-dir", str(self.profile / "extensions"),
                 *(["--proxy-server=http://127.0.0.1:" + str(self.proxy_port)] if self.proxy_port else []), str(target)]
 
     def windows(self):
-        rows = subprocess.run(["wmctrl", "-l"], env=self.env, capture_output=True, text=True, check=True).stdout.splitlines()
+        rows = subprocess.run(["wmctrl", "-l"], env=self.env, capture_output=True, text=True, check=True, timeout=2).stdout.splitlines()
         result = []
         for row in rows[:64]:
             fields = row.split(None, 3)
@@ -218,6 +270,18 @@ class Session:
         raise ValueError("Unknown application session operation.")
 
     def dispose(self):
+        application, server = getattr(self, "application", None), getattr(self, "server", None)
+        if application is not None and application.poll() is None and server is not None and server.poll() is None:
+            # Let the application flush its SQLite state before stopping its credential service.
+            deadline = time.monotonic() + 4
+            try:
+                for window in self.windows():
+                    if time.monotonic() >= deadline:
+                        break
+                    subprocess.run(["wmctrl", "-ic", window["id"]], env=self.env, stdout=self.log, stderr=self.log, timeout=0.5)
+                application.wait(timeout=max(0.01, deadline - time.monotonic()))
+            except (OSError, subprocess.SubprocessError):
+                pass
         for process in reversed(self.processes):
             if process.poll() is None:
                 try:
@@ -245,6 +309,8 @@ class Session:
                 pass
         if self.lock is not None:
             os.close(self.lock)
+        if self.profile_lock is not None:
+            os.close(self.profile_lock)
         self.temporary.cleanup()
 
 

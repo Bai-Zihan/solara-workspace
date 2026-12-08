@@ -1,7 +1,7 @@
 import { getLocale, t } from "../lib/i18n";
 import { SystemMessage } from "./SystemMessage";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getDirectory, getFileInfo, mutateFiles, mutateTrash, openFile } from "../lib/api";
+import { ensureDesktopDirectory, getDesktopDirectory, getDirectory, getFileInfo, mutateFiles, mutateTrash, openFile } from "../lib/api";
 import { recordRecentFile, removeRecentFiles, useRecentFiles, type RecentFile } from "../lib/workbench";
 import { FILE_DRAG_TYPE, FILES_CHANGED, filesChanged, selectFiles, setFileClipboard, useFileClipboard } from "../lib/fileClipboard";
 import type { FileClipboard } from "../lib/fileClipboard";
@@ -17,7 +17,7 @@ import { fileCreationType, type FileCreationTypeId } from "../../shared/file-cre
 type ViewMode = "grid" | "list";
 type SortMode = "name" | "modified" | "size";
 type VirtualView = "files" | "recent" | "starred";
-type DialogState =
+export type DialogState =
   | { type: "new-folder" }
   | { type: "rename"; entry: DirectoryEntry }
   | { type: "trash" | "delete"; entries: DirectoryEntry[] }
@@ -83,7 +83,7 @@ function FileGlyph({ entry, size = 1 }: { entry: DirectoryEntry; size?: number }
   );
 }
 
-function FileDialog({
+export function FileDialog({
   dialog,
   busy,
   onClose,
@@ -213,6 +213,7 @@ export function FileManager({
   const [reloadKey, setReloadKey] = useState(0);
   const [iconScale, setIconScale] = useState(1);
   const [availableHomeDirectories, setAvailableHomeDirectories] = useState<Set<string> | null>(null);
+  const [desktopLocation, setDesktopLocation] = useState<{ distro: string; path: string } | null>(null);
   const [favorites, setFavorites] = useState<DirectoryEntry[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
@@ -290,6 +291,9 @@ export function FileManager({
   useEffect(() => {
     if (!distro) return;
     let active = true;
+    getDesktopDirectory(distro).then(payload => {
+      if (active && typeof payload.path === "string") setDesktopLocation({ distro, path: payload.path });
+    }).catch(() => {});
     getDirectory("~", distro)
       .then((payload) => {
         if (!active) return;
@@ -686,13 +690,19 @@ export function FileManager({
           <button className={virtualView === "starred" ? "active" : ""} onClick={showStarred}><Icon name="star" />{t("Starred")}<small>{favorites.length || ""}</small></button>
           <span className="file-sidebar-separator" />
           {commonLocations.map((item) => {
-            const available = availableHomeDirectories === null || availableHomeDirectories.has(item.label);
+            const available = item.label === "Desktop" || availableHomeDirectories === null || availableHomeDirectories.has(item.label);
             return (
               <button
                 key={item.label}
                 disabled={!available}
-                onClick={() => navigate(`${home}/${item.label}`)}
-                className={virtualView === "files" && directory?.path === `${home}/${item.label}` ? "active" : ""}
+                onClick={() => {
+                  if (item.label !== "Desktop" || !distro) { navigate(`${home}/${item.label}`); return; }
+                  const requestedDistro = distro;
+                  void getDesktopDirectory(distro).then(async desktop => desktop.exists === false ? (await ensureDesktopDirectory(requestedDistro)).path : desktop.path).then(path => {
+                    if (path && rootRef.current?.isConnected && currentDistro.current === requestedDistro) { setDesktopLocation({ distro: requestedDistro, path }); filesChanged(requestedDistro); navigate(path); }
+                  }).catch(reason => { if (currentDistro.current === requestedDistro) setToast(reason instanceof Error ? reason.message : "Unable to read this folder"); });
+                }}
+                className={virtualView === "files" && directory?.path === (item.label === "Desktop" && desktopLocation?.distro === distro ? desktopLocation.path : `${home}/${item.label}`) ? "active" : ""}
               >
                 <Icon name={item.icon} />{t(item.label)}
               </button>

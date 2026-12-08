@@ -56,7 +56,7 @@ try {
   await cp(path.join(root, "server"), path.join(staging, "server"), { recursive: true, filter: sourceFilter });
   await copyWsRuntime(root, staging);
   await mkdir(path.join(staging, "desktop"));
-  for (const name of ["main.mjs", "preload.cjs", "policy.mjs", "ai-vault.mjs", "language.mjs", "startup.mjs", "drafts.mjs", "editor-keys.mjs", "host-controls.mjs", "host-worker.ps1", "host-native.cs"]) await cp(path.join(root, "desktop", name), path.join(staging, "desktop", name));
+  for (const name of ["main.mjs", "preload.cjs", "policy.mjs", "ai-vault.mjs", "app-keyring.mjs", "language.mjs", "startup.mjs", "drafts.mjs", "editor-keys.mjs", "host-controls.mjs", "host-worker.ps1", "host-native.cs"]) await cp(path.join(root, "desktop", name), path.join(staging, "desktop", name));
   await cp(path.join(root, "desktop/assets"), path.join(staging, "desktop/assets"), { recursive: true, filter: sourceFilter });
   const outputs = await packager({
     dir: staging, out: output, name: "Solara", executableName: "Solara", platform: "win32", arch: "x64",

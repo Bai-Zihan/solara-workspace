@@ -25,7 +25,7 @@ wsl -d Ubuntu -- python3 --version
 
 ## 下载便携预览版
 
-从 [v0.1.0-alpha.1 发布页](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.1) 下载 `Solara-0.1.0-alpha.1-win-x64.zip`，按发布页 `SHA256SUMS.txt` 核对，然后完整解压并打开 `Solara.exe`。运行便携包不需要 Git 或 Node.js，仍需已配置好的 WSL 2 Ubuntu 和 Python 3。
+从 [v0.1.0-alpha.2 发布页](https://github.com/Bai-Zihan/solara-workspace/releases/tag/v0.1.0-alpha.2) 下载 `Solara-0.1.0-alpha.2-win-x64.zip`，按发布页 `SHA256SUMS.txt` 核对，然后完整解压并打开 `Solara.exe`。运行便携包不需要 Git 或 Node.js，仍需已配置好的 WSL 2 Ubuntu 和 Python 3。
 
 这是未签名的早期预览版，不是安装器；没有自动更新，也不要求更改 Windows 安全设置。源码 ZIP 和 `codex-0.174.0-source.tar.gz` 是开发者源码，不是可运行客户端。更多说明见[便携指南](PORTABLE.md)。
 

@@ -11,7 +11,8 @@ import { callFiles, createFilesRouter } from "./files.mjs";
 import { createContainersRouter } from "./containers.mjs";
 import { createOperationsRouter } from "./operations.mjs";
 import { AiManager, createAiRouter } from "./ai.mjs";
-import { createEmbeddedAppsRouter, attachEmbeddedDisplays } from "./embedded-apps.mjs";
+import { EmbeddedApps, createEmbeddedAppsRouter, attachEmbeddedDisplays } from "./embedded-apps.mjs";
+import { createApplicationKeyringClient } from "./app-keyring.mjs";
 import { APP_VERSION } from "../shared/version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -701,7 +702,8 @@ const files = createFilesRouter({ getDistro: connectedDistro, readBody, json, te
 const containers = createContainersRouter({ getDistro: connectedDistro, readBody, json });
 const operations = createOperationsRouter({ getDistro: connectedDistro, readBody, json,
   testHome: process.env.SOLARA_FILES_TEST_HOME, stateDirectory: process.env.SOLARA_RUNTIME_STATE_DIR });
-const desktopApps = createEmbeddedAppsRouter({ getDistro: connectedDistro, readBody, json });
+const appKeyring = createApplicationKeyringClient(process.parentPort);
+const desktopApps = createEmbeddedAppsRouter({ manager: new EmbeddedApps({ keyringPassword: distro => appKeyring.password(distro) }), getDistro: connectedDistro, readBody, json });
 
 const runtime = createRuntimeRouter({
   port, readBody, json,
@@ -744,7 +746,7 @@ const server = createServer(async (req, res) => {
   if (await ai(req, res, requestUrl)) return;
 
   if (req.method === "GET" && requestUrl.pathname === "/api/health") {
-    json(res, 200, { app: "solara-workspace", protocol: 1, version: APP_VERSION, pid: process.pid, features: { codex: true, desktopApps: true, embeddedApps: true, nativeAppNetwork: true } });
+    json(res, 200, { app: "solara-workspace", protocol: 1, version: APP_VERSION, pid: process.pid, features: { codex: true, desktopApps: true, embeddedApps: true, nativeAppNetwork: true, nativeAppKeyring: Boolean(process.parentPort), desktopFiles: true } });
     return;
   }
 
@@ -953,12 +955,17 @@ server.listen(port, host, () => {
   console.log(`Solara local bridge listening on http://${host}:${port}`);
 });
 
-function shutdown() {
-  desktopApps.dispose();
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  appKeyring.dispose();
+  const closing = desktopApps.dispose();
   aiManager.dispose();
   runtime.dispose();
   server.close();
-  setTimeout(() => process.exit(0), 3000).unref();
+  await closing;
+  process.exit(0);
 }
 for (const name of ["SIGINT", "SIGTERM"]) process.once(name, shutdown);
 process.parentPort?.on("message", event => {
