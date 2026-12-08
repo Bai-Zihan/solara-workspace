@@ -2,7 +2,7 @@ import { memo, useId } from "react";
 
 export type LauncherName =
   | "home" | "folder" | "terminal" | "book" | "spark"
-  | "apps" | "box" | "settings" | "recycle" | "package" | "activity";
+  | "apps" | "box" | "settings" | "recycle" | "package" | "activity" | "browser" | "editor";
 
 function gearOutline() {
   const points = Array.from({ length: 12 }, (_, tooth) => [-14, -9, 9, 14].map((offset, index) => {
@@ -134,6 +134,9 @@ function Artwork({ icon, paint }: { icon: LauncherName; paint: (name: string) =>
 
 export const LauncherIcon = memo(function LauncherIcon({ icon, compact = false }: { icon: LauncherName; compact?: boolean }) {
   const id = useId();
+  if (icon === "browser" || icon === "editor") return <span className={`launcher-icon launcher-native${compact ? " compact" : ""}`} aria-hidden="true" data-launcher={icon} data-icon-style="native">
+    <img src={`/app-icons/${icon === "browser" ? "firefox" : "vscode"}.png`} alt="" draggable={false} />
+  </span>;
   const paint = (name: string) => `url(#${id}-${name})`;
   return (
     <span className={`launcher-icon${compact ? " compact" : ""}`} aria-hidden="true" data-launcher={icon} data-icon-style="classic">

@@ -8,13 +8,17 @@ import type { FileClipboard } from "../lib/fileClipboard";
 import type { DirectoryEntry, DirectoryPayload, FileActionResult, ShellRequest, StatusPayload } from "../types";
 import { useDialog } from "../lib/useDialog";
 import { Icon } from "./Icon";
+import { fileExtension, fileOpener } from "../../shared/file-opening.mjs";
+import { getFileOpening } from "../lib/file-opening";
+import { FileOpenDialog, type ConcreteFileOpener } from "./FileOpenDialog";
+import { FileCreationRow, FileCreationTypeMenu } from "./FileCreationRow";
+import { fileCreationType, type FileCreationTypeId } from "../../shared/file-creation.mjs";
 
 type ViewMode = "grid" | "list";
 type SortMode = "name" | "modified" | "size";
 type VirtualView = "files" | "recent" | "starred";
 type DialogState =
   | { type: "new-folder" }
-  | { type: "new-file" }
   | { type: "rename"; entry: DirectoryEntry }
   | { type: "trash" | "delete"; entries: DirectoryEntry[] }
   | { type: "empty"; revision: string }
@@ -141,7 +145,7 @@ function FileDialog({
           if (value.trim()) onSubmit(value.trim());
         }}
       >
-        <header><span className="file-dialog-icon"><Icon name={isRename ? "rename" : dialog.type === "new-file" ? "document" : "folder"} /></span><div><strong>{isRename ? t("Rename item") : dialog.type === "new-file" ? t("New text file") : t("New folder")}</strong><small>{isRename ? entry?.path : t("Create inside the current folder")}</small></div></header>
+        <header><span className="file-dialog-icon"><Icon name={isRename ? "rename" : "folder"} /></span><div><strong>{isRename ? t("Rename item") : t("New folder")}</strong><small>{isRename ? entry?.path : t("Create inside the current folder")}</small></div></header>
         <label><span>{t("Name")}</span><input value={value} onFocus={event => event.currentTarget.select()} onChange={(event) => setValue(event.target.value)} /></label>
         <footer><button type="button" onClick={onClose} disabled={busy}>{t("Cancel")}</button><button className="primary" type="submit" disabled={busy || !value.trim()}>{busy ? t("Working...") : isRename ? t("Rename") : t("Create")}</button></footer>
       </form>
@@ -159,6 +163,7 @@ export function FileManager({
   onPreviewFile,
   onRunProject,
   onAskAssistant,
+  onOpenInCode,
   onLocationChange
 }: {
   status: StatusPayload | null;
@@ -170,6 +175,7 @@ export function FileManager({
   onPreviewFile: (path: string) => void;
   onRunProject?: (path: string) => void;
   onAskAssistant?: (path: string) => void;
+  onOpenInCode?: (path: string) => void;
   onLocationChange: (path: string, title: string, view?: VirtualView) => void;
 }) {
   const distro = status?.wsl.defaultDistro;
@@ -195,8 +201,13 @@ export function FileManager({
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
   const anchor = useRef("");
   const clipboard = useFileClipboard();
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; entry: DirectoryEntry | null } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; entry: DirectoryEntry | null; create?: boolean } | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [newFile, setNewFile] = useState<{ id: string; path: string; distro: string; type: FileCreationTypeId } | null>(null);
+  const creation = useRef(newFile); creation.current = newFile;
+  const currentLocation = useRef({ location, virtualView }); currentLocation.current = { location, virtualView };
+  const [choosingApp, setChoosingApp] = useState<DirectoryEntry | null>(null);
+  const opening = useRef(false), currentDistro = useRef(distro); currentDistro.current = distro;
   const [dialogBusy, setDialogBusy] = useState(false);
   const [toast, setToast] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -221,8 +232,10 @@ export function FileManager({
     setHistoryIndex(0);
     setVirtualView(initialView);
     setSelectedPaths(new Set());
+    setNewFile(null);
   }, [initialPath]);
-  useEffect(() => { setVirtualView(initialView); setSelectedPaths(new Set()); }, [initialView]);
+  useEffect(() => { setVirtualView(initialView); setSelectedPaths(new Set()); setNewFile(null); }, [initialView]);
+  useEffect(() => { setNewFile(null); }, [distro]);
   useEffect(() => {
     onLocationChangeRef.current(location, virtualView === "recent" ? "Files - Recent" : virtualView === "starred" ? "Files - Starred" : location === "trash:" ? "Trash" : `Files - ${basename(location)}`, virtualView);
   }, [location, virtualView]);
@@ -231,6 +244,7 @@ export function FileManager({
     if (!nextPath) return;
     setVirtualView("files");
     setSelectedPaths(new Set());
+    setNewFile(null);
     setQuery("");
     setLocation(nextPath);
     if (mode === "push") {
@@ -252,6 +266,7 @@ export function FileManager({
       .then((payload) => {
         if (!active) return;
         setDirectory(payload);
+        setNewFile(current => current?.path === location && current.distro === distro ? { ...current, path: payload.path } : current);
         setLocation(payload.path);
         setLoading(false);
         if (locatePath.current) { setSelectedPaths(new Set(payload.entries.some(entry => entry.path === locatePath.current) ? [locatePath.current] : [])); locatePath.current = ""; }
@@ -320,6 +335,10 @@ export function FileManager({
   const home = directory?.home || status?.wsl.home || "";
   const isTrash = virtualView === "files" && Boolean(directory?.isTrash);
   const isWritableLocation = Boolean(directory?.writable) && virtualView === "files" && !loading && !error;
+  useEffect(() => {
+    if (!newFile || loading || newFile.path !== directory?.path || newFile.distro !== distro) return;
+    if (!isWritableLocation) { setNewFile(null); setToast("Choose a writable folder to create a file."); }
+  }, [newFile, loading, directory?.path, distro, isWritableLocation]);
   const sourceEntries = useMemo(() => virtualView === "recent" ? recents.filter(item => item.distro === distro) : virtualView === "starred" ? favorites : directory?.entries || [], [virtualView, recents, distro, favorites, directory]);
   const visibleEntries = useMemo(() => {
     const filtered = sourceEntries.filter((entry) => (
@@ -385,7 +404,29 @@ export function FileManager({
       navigate(entry.path);
       return;
     }
-    onPreviewFile(entry.path);
+    if (isTrash) { onPreviewFile(entry.path); return; }
+    const preferences = getFileOpening();
+    const preferred = preferences.extensions[fileExtension(entry.path)];
+    if (preferred) { openUsing(entry, preferred); return; }
+    if (preferences.text === "builtin") { onPreviewFile(entry.path); return; }
+    if (opening.current || !distro) return;
+    opening.current = true;
+    const requestedDistro = distro;
+    try {
+      const info = await getFileInfo(entry.path, distro);
+      if (!rootRef.current?.isConnected || currentDistro.current !== requestedDistro) return;
+      openUsing(entry, fileOpener(getFileOpening(), entry.path, info.kind));
+    } catch (reason) { setToast(reason instanceof Error ? reason.message : "Unable to open the file"); }
+    finally { opening.current = false; }
+  }
+
+  function openUsing(entry: DirectoryEntry, opener: ConcreteFileOpener | "ask") {
+    setContextMenu(null);
+    if (opener === "ask") setChoosingApp(entry);
+    else if (opener === "builtin") onPreviewFile(entry.path);
+    else if (opener === "vscode" && onOpenInCode) onOpenInCode(entry.path);
+    else if (opener === "vscode") setChoosingApp(entry);
+    else void openNative(entry);
   }
 
   async function openNative(entry: DirectoryEntry) {
@@ -421,8 +462,8 @@ export function FileManager({
     setDialogBusy(true);
     try {
       let result: FileActionResult;
-      if (dialog.type === "new-folder" || dialog.type === "new-file") {
-        result = await mutateFiles({ action: dialog.type === "new-folder" ? "create-folder" : "create-file", path: directory.path, name: value }, distro);
+      if (dialog.type === "new-folder") {
+        result = await mutateFiles({ action: "create-folder", path: directory.path, name: value }, distro);
       } else if (dialog.type === "rename") {
         result = await mutateFiles({ action: "rename", items: selectFiles([dialog.entry]), name: value }, distro);
       } else if (dialog.type === "trash") {
@@ -438,7 +479,6 @@ export function FileManager({
       if (result.ok || result.completed?.length) setDialog(null);
       setSelectedPaths(new Set());
       filesChanged(distro);
-      if (dialog.type === "new-file" && result.path) onPreviewFile(result.path);
     } catch (reason) {
       setToast(reason instanceof Error ? reason.message : "File operation failed");
     } finally {
@@ -446,7 +486,42 @@ export function FileManager({
     }
   }
 
+  function beginNewFile(entry?: DirectoryEntry, type: FileCreationTypeId = "custom") {
+    if (!isWritableLocation || dialogBusy || !directory || !distro) return;
+    const path = entry && (entry.isDirectory || entry.type === "directory") ? entry.path : directory.path;
+    if (path !== directory.path) navigate(path);
+    setContextMenu(null); setDialog(null); setQuery(""); setSelectedPaths(new Set());
+    setNewFile({ id: crypto.randomUUID(), path, distro, type });
+  }
+
+  function showCreationTypes() { setContextMenu(current => current ? { ...current, create: true } : null); }
+  function hideCreationTypes() {
+    setContextMenu(current => current ? { ...current, create: false } : null);
+    requestAnimationFrame(() => contextMenuRef.current?.querySelector<HTMLButtonElement>("[data-file-create-trigger]")?.focus());
+  }
+
+  async function createNewFile(request: NonNullable<typeof newFile>, name: string, type: FileCreationTypeId): Promise<string | null> {
+    if (dialogBusy || currentDistro.current !== request.distro || creation.current?.id !== request.id || !isWritableLocation || directory?.path !== request.path) return "Choose a writable folder to create a file.";
+    setDialogBusy(true);
+    try {
+      const content = fileCreationType(type).content;
+      const result = await mutateFiles({ action: "create-file", path: request.path, name, ...(content ? { content } : {}) }, request.distro);
+      if (!result.ok || !result.path) return result.message || "File operation failed";
+      const stillHere = rootRef.current?.isConnected && currentDistro.current === request.distro && creation.current?.id === request.id && currentLocation.current.location === request.path && currentLocation.current.virtualView === "files";
+      if (stillHere) {
+        locatePath.current = result.path;
+        setSelectedPaths(new Set([result.path])); setNewFile(null); setToast(result.message);
+        if (name.startsWith(".")) setShowHidden(true);
+        void openEntry({ name, path: result.path, type: "file", kind: "file", sizeBytes: 0, modifiedAt: Date.now(), hidden: name.startsWith(".") });
+      }
+      filesChanged(request.distro);
+      return null;
+    } catch (reason) { return reason instanceof Error ? reason.message : "File operation failed"; }
+    finally { setDialogBusy(false); }
+  }
+
   function showRecent() {
+    setNewFile(null);
     setVirtualView("recent");
     setView("list");
     setSelectedPaths(new Set());
@@ -466,6 +541,7 @@ export function FileManager({
   }
 
   function showStarred() {
+    setNewFile(null);
     setVirtualView("starred");
     setSelectedPaths(new Set());
     setQuery("");
@@ -478,7 +554,7 @@ export function FileManager({
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (dialog || event.nativeEvent.isComposing) return;
+    if (dialog || choosingApp || event.nativeEvent.isComposing) return;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === "l") { event.preventDefault(); editPath(); return; }
     if (event.altKey && ["ArrowLeft", "ArrowRight", "ArrowUp"].includes(event.key)) {
@@ -492,6 +568,7 @@ export function FileManager({
     if (event.key === "F5") { event.preventDefault(); setReloadKey(current => current + 1); return; }
     if (event.key === "Escape") { setContextMenu(null); setQuery(""); setSelectedPaths(new Set()); }
     if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]")) return;
+    if ((event.ctrlKey || event.metaKey) && key === "n" && !event.shiftKey && isWritableLocation) { event.preventDefault(); beginNewFile(); return; }
     if (event.key === "Enter" && selected) void openEntry(selected);
     if (event.key === "F2" && selected && isWritableLocation) { event.preventDefault(); setDialog({ type: "rename", entry: selected }); }
     if (event.key === "Delete" && selectedEntries.length && (isWritableLocation || isTrash)) {
@@ -670,6 +747,7 @@ export function FileManager({
         </div>
 
         <div className="file-actionbar">
+          {!isTrash && selected && !selected.isDirectory && selected.type !== "directory" && <button onClick={() => setChoosingApp(selected)}><Icon name="apps" />{t("Open with...")}</button>}
           {virtualView === "recent" ? <>
             <button disabled={!selected} onClick={() => selected && void openEntry(selected)}><Icon name="document" />{t("Open")}</button>
             <button disabled={!selected} onClick={() => selected && locate(selected)}><Icon name="folder" />{t("Locate in folder")}</button>
@@ -680,7 +758,7 @@ export function FileManager({
             <button disabled={!directory?.entries.length || dialogBusy} onClick={() => setDialog({ type: "empty", revision: directory!.revision! })}><Icon name="trash" />{t("Empty Trash")}</button>
           </> : <>
             <button disabled={!isWritableLocation || dialogBusy} onClick={() => setDialog({ type: "new-folder" })}><Icon name="plus" />{t("New Folder")}</button>
-            <button disabled={!isWritableLocation || dialogBusy} onClick={() => setDialog({ type: "new-file" })}><Icon name="document" />{t("New File")}</button>
+            <button disabled={!isWritableLocation || dialogBusy} onClick={() => beginNewFile()} title={t("New file (Ctrl+N)")}><Icon name="document" />{t("New File")}</button>
             <button disabled={!selectedEntries.length || dialogBusy} onClick={() => copySelection("copy")} title="Ctrl+C"><Icon name="copy" />{t("Copy")}</button>
             <button disabled={!selectedEntries.length || !isWritableLocation || dialogBusy} onClick={() => copySelection("move")} title="Ctrl+X">{t("Cut")}</button>
             <button disabled={!canPaste} onClick={() => void paste()} title="Ctrl+V">{t("Paste")}{clipboard?.distro === distro ? ` (${clipboard.items.length})` : ""}</button>
@@ -709,6 +787,7 @@ export function FileManager({
           }}
         >
           {view === "list" && <div className="file-list-header" aria-hidden="true"><span /><span>{t("Name")}</span><span className="file-item-type">{t("Type")}</span><span>{t("Size")}</span><span className="file-item-date">{virtualView === "recent" ? t("Opened") : t("Modified")}</span></div>}
+          {newFile && newFile.distro === distro && newFile.path === directory?.path && virtualView === "files" && !isTrash && <FileCreationRow key={newFile.id} initialType={newFile.type} names={directory.entries.map(entry => entry.name)} unavailable={loading || dialogBusy || !directory.writable} onCancel={() => { setNewFile(null); rootRef.current?.focus(); }} onCreate={(name, type) => createNewFile(newFile, name, type)} />}
           {loading ? <div className="file-state"><i className="feature-spinner" /><span>{t("Reading Linux files...")}</span></div> : null}
           {!loading && error ? <div className="file-state error"><Icon name="shield" /><strong>{t("Folder unavailable")}</strong><span><SystemMessage text={error} /></span><button onClick={() => setReloadKey((current) => current + 1)}>{t("Retry")}</button></div> : null}
           {!loading && !error && visibleEntries.map((entry) => (
@@ -759,7 +838,7 @@ export function FileManager({
               ) : null}
             </button>
           ))}
-          {!loading && !error && !visibleEntries.length ? (
+          {!loading && !error && !visibleEntries.length && !newFile ? (
             <div className="file-state"><Icon name={isTrash ? "trash" : virtualView === "recent" ? "recent" : virtualView === "starred" ? "star" : "folder"} /><strong>{virtualView === "recent" ? query ? t("No recent files match this search") : t("No recently opened files") : query ? t("No matching files") : isTrash ? t("Trash is empty") : virtualView === "starred" ? t("No starred files") : t("This folder is empty")}</strong><span>{virtualView === "recent" ? t("Files you successfully open appear here. Nothing is inferred from modification dates.") : query ? t("Search only filters the current folder. Try another keyword.") : t("There are no visible items here.")}</span>{query && <button onClick={() => setQuery("")}>{t("Clear search")}</button>}</div>
           ) : null}
         </section>
@@ -781,9 +860,10 @@ export function FileManager({
           }}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          {contextMenu.entry ? <>
+          {contextMenu.create ? <FileCreationTypeMenu unavailable={!isWritableLocation || dialogBusy} onBack={hideCreationTypes} onSelect={type => beginNewFile(contextMenu.entry || undefined, type)} /> : contextMenu.entry ? <>
             {virtualView === "recent" ? <>
               <button onClick={() => void openEntry(contextMenu.entry!)}><Icon name="document" />{t("Open")}</button>
+              <button onClick={() => { setChoosingApp(contextMenu.entry); setContextMenu(null); }}><Icon name="apps" />{t("Open with...")}</button>
               <button onClick={() => locate(contextMenu.entry!)}><Icon name="folder" />{t("Locate in folder")}</button>
               <button onClick={() => clearRecent(selectedEntries.map(item => item.path))}>{t("Remove from history")}</button>
             </> : isTrash ? <>
@@ -791,11 +871,14 @@ export function FileManager({
               <button disabled={dialogBusy} className="danger" onClick={() => { setDialog({ type: "delete", entries: selectedEntries }); setContextMenu(null); }}><Icon name="trash" />{t("Delete permanently")}</button>
             </> : <>
               <button onClick={() => void openEntry(contextMenu.entry!)}><Icon name="folder" />{t("Open")}</button>
+              {!contextMenu.entry.isDirectory && contextMenu.entry.type !== "directory" && <button onClick={() => { setChoosingApp(contextMenu.entry); setContextMenu(null); }}><Icon name="apps" />{t("Open with...")}</button>}
               {contextMenu.entry.isDirectory || contextMenu.entry.type === "directory" ? <button onClick={() => { onOpenWindow(contextMenu.entry!.path); setContextMenu(null); }}><Icon name="windows" />{t("Open in New Window")}</button>
                 : <button onClick={() => { void openNative(contextMenu.entry!); setContextMenu(null); }}><Icon name="apps" />{t("Open in Linux app")}</button>}
+              {(contextMenu.entry.isDirectory || contextMenu.entry.type === "directory") && <button data-file-create-trigger aria-haspopup="menu" aria-expanded={false} disabled={!isWritableLocation || dialogBusy} onClick={showCreationTypes}><Icon name="document" />{t("New File")}<Icon name="chevron" /></button>}
               {(contextMenu.entry.isDirectory || contextMenu.entry.type === "directory") && onRunProject ? <button onClick={() => { onRunProject(contextMenu.entry!.path); setContextMenu(null); }}><Icon name="play" />{t("Run project")}</button> : null}
               {(contextMenu.entry.isDirectory || contextMenu.entry.type === "directory") && onAskAssistant ? <button onClick={() => { onAskAssistant(contextMenu.entry!.path); setContextMenu(null); }}><Icon name="spark" />{t("Ask Codex about this project")}</button> : null}
               <button onClick={() => { openTerminal(contextMenu.entry!); setContextMenu(null); }}><Icon name="terminal" />{t("Open in Terminal")}</button>
+              {onOpenInCode && <button onClick={() => { onOpenInCode(contextMenu.entry!.path); setContextMenu(null); }}><Icon name="code" />{t("Open in VS Code")}</button>}
               <button onClick={() => copySelection("copy")}><Icon name="copy" />{t("Copy selected")}</button>
               <button disabled={!isWritableLocation} onClick={() => copySelection("move")}>{t("Cut selected")}</button>
               <button disabled={!canPaste} onClick={() => void paste()}>{t("Paste")}</button>
@@ -809,13 +892,16 @@ export function FileManager({
             <button onClick={() => { setDialog({ type: "properties", entry: contextMenu.entry! }); setContextMenu(null); }}><Icon name="info" />{t("Properties")}</button>
           </> : virtualView === "recent" ? <button disabled={!sourceEntries.length} onClick={() => clearRecent()}>{t("Clear history")}</button> : <>
             <button disabled={!canPaste} onClick={() => void paste()}>{t("Paste")}</button>
+            <button data-file-create-trigger aria-haspopup="menu" aria-expanded={false} disabled={!isWritableLocation || dialogBusy} onClick={showCreationTypes}><Icon name="document" />{t("New File")}<Icon name="chevron" /></button>
             <button disabled={!isWritableLocation} onClick={() => { setDialog({ type: "new-folder" }); setContextMenu(null); }}>{t("New Folder")}</button>
             <button onClick={() => { onOpenWindow(isTrash ? "trash:" : directory?.path || "~"); setContextMenu(null); }}>{t("Open in New Window")}</button>
+            {!isTrash && onOpenInCode && <button onClick={() => { onOpenInCode(directory?.path || "~"); setContextMenu(null); }}><Icon name="code" />{t("Open in VS Code")}</button>}
           </>}
         </div>
       ) : null}
 
       {dialog ? <FileDialog dialog={dialog} busy={dialogBusy} onClose={() => { if (!dialogBusy) setDialog(null); }} onSubmit={(value) => void submitDialog(value)} /> : null}
+      {choosingApp && <FileOpenDialog key={choosingApp.path} path={choosingApp.path} allowCode={Boolean(onOpenInCode)} onClose={() => setChoosingApp(null)} onOpen={opener => { const entry = choosingApp; setChoosingApp(null); openUsing(entry, opener); }} />}
       {toast ? <div className="file-toast" role="status"><SystemMessage text={toast} kind="status" /></div> : null}
     </div>
   );

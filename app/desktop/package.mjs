@@ -8,6 +8,7 @@ import { assertPackagingContext } from "./packaging-context.mjs";
 import { verifyRuntime } from "./codex-bundle.mjs";
 import { packageMetadata } from "./release-policy.mjs";
 import { auditPublicBundle } from "./audit-public-bundle.mjs";
+import { copyWsRuntime } from "./ws-runtime.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 assertPackagingContext();
@@ -53,8 +54,9 @@ try {
   await cp(path.join(root, publicRelease ? "work/public-dist" : "dist"), path.join(staging, "dist"), { recursive: true });
   await cp(path.join(root, "shared"), path.join(staging, "shared"), { recursive: true, filter: sourceFilter });
   await cp(path.join(root, "server"), path.join(staging, "server"), { recursive: true, filter: sourceFilter });
+  await copyWsRuntime(root, staging);
   await mkdir(path.join(staging, "desktop"));
-  for (const name of ["main.mjs", "preload.cjs", "policy.mjs", "ai-vault.mjs", "language.mjs", "startup.mjs", "drafts.mjs", "editor-keys.mjs"]) await cp(path.join(root, "desktop", name), path.join(staging, "desktop", name));
+  for (const name of ["main.mjs", "preload.cjs", "policy.mjs", "ai-vault.mjs", "language.mjs", "startup.mjs", "drafts.mjs", "editor-keys.mjs", "host-controls.mjs", "host-worker.ps1", "host-native.cs"]) await cp(path.join(root, "desktop", name), path.join(staging, "desktop", name));
   await cp(path.join(root, "desktop/assets"), path.join(staging, "desktop/assets"), { recursive: true, filter: sourceFilter });
   const outputs = await packager({
     dir: staging, out: output, name: "Solara", executableName: "Solara", platform: "win32", arch: "x64",

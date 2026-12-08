@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { DesktopShortcuts } from "./components/DesktopShortcuts";
 import { Dock } from "./components/Dock";
@@ -8,7 +8,7 @@ import { TerminalWindow } from "./components/TerminalWindow";
 import { TopBar } from "./components/TopBar";
 import type { ResizeDirection } from "./components/WindowResizeHandles";
 import { WallpaperSurface } from "./components/WallpaperSurface";
-import { getStatus } from "./lib/api";
+import { activateNativeApplication, closeNativeApplication, getNativeApplications, getStatus } from "./lib/api";
 import { flushDraft } from "./lib/drafts";
 import { readDesktopWindows, saveDesktopWindows, saveWorkspace, touchRecentFile, type SavedWorkspace } from "./lib/workbench";
 import { MAX_WINDOWS, mergeWorkspaceWindows } from "../shared/work-state.mjs";
@@ -23,6 +23,9 @@ import type {
   AppearanceState,
   AssistantRequest,
   DesktopWindow,
+  DesktopAppId,
+  DesktopAppRequest,
+  NativeAppSession,
   FeatureSurface,
   ShellRequest,
   StatusPayload,
@@ -32,6 +35,8 @@ import type {
   WindowSummary,
   WorkspaceTab
 } from "./types";
+const DesktopAppLauncher = lazy(() => import("./components/DesktopAppLauncher").then(module => ({ default: module.DesktopAppLauncher })));
+const NativeApplicationWindow = lazy(() => import("./components/NativeApplicationWindow").then(module => ({ default: module.NativeApplicationWindow })));
 
 const surfaceTitles: Record<FeatureSurface, string> = {
   files: "Files",
@@ -42,7 +47,8 @@ const surfaceTitles: Record<FeatureSurface, string> = {
   maintenance: "Packages & maintenance",
   activity: "Activity Monitor",
   operations: "操作中心",
-  assistant: "Codex 助手"
+  assistant: "Codex 助手",
+  application: "Linux application"
 };
 
 function initialWindowSize(kind: DesktopWindow["kind"], surface?: FeatureSurface) {
@@ -209,6 +215,7 @@ export default function App() {
   const [appearance, setAppearance] = useState<AppearanceState>(DEFAULT_APPEARANCE);
   const [windows, setWindows] = useState<DesktopWindow[]>(() => readDesktopWindows() ?? loadTerminalWindows());
   const [desktopMessage, setDesktopMessage] = useState("");
+  const [appRequest, setAppRequest] = useState<DesktopAppRequest | null>(null);
   const desktopRef = useRef({ windows, distro: status?.wsl.defaultDistro }); desktopRef.current = { windows, distro: status?.wsl.defaultDistro };
 
   useEffect(() => {
@@ -352,6 +359,62 @@ export default function App() {
     });
   }
 
+  function openComputerPreferences() {
+    const layer = nextLayer.current++, computerSettingsRequest = { id: crypto.randomUUID(), section: "host" as const };
+    setWindows(current => {
+      const existing = [...current].filter(item => item.surface === "system").sort((left, right) => right.layer - left.layer)[0];
+      if (existing) return current.map(item => item.id === existing.id ? { ...item, computerSettingsRequest, minimized: false, layer } : item);
+      return appendWindow(current, { ...newFeature("system", layer, current.length), computerSettingsRequest });
+    });
+  }
+
+  function openDesktopApp(id: DesktopAppId, path?: string) {
+    const distro = status?.wsl.defaultDistro;
+    if (!distro) { setDesktopMessage("Connect a WSL distribution first"); return; }
+    const existing = windows.find(item => item.application?.app === id && item.distro === distro);
+    if (existing?.application && !path) {
+      focusWindow(existing.id);
+      void activateNativeApplication(existing.application).catch(() => setDesktopMessage("The application session operation failed."));
+      return;
+    }
+    if (!existing && windows.length >= MAX_WINDOWS) { setDesktopMessage("Window limit reached. Close a window before opening another."); return; }
+    setAppRequest(current => current || { id, distro, path, key: crypto.randomUUID() });
+  }
+
+  const nativeActivations = useRef(new Map<string, number>());
+  function showNativeApplication(session: NativeAppSession) {
+    nativeActivations.current.set(session.id, session.activation || 0);
+    const layer = nextLayer.current++;
+    setWindows(current => {
+      const existing = current.find(item => item.application?.id === session.id);
+      if (existing) return current.map(item => item.id === existing.id ? { ...item, application: session, minimized: false, layer } : item);
+      return appendWindow(current, { ...newFeature("application", layer, current.length), title: session.app === "firefox" ? "Firefox" : "VS Code", distro: session.distro, application: session });
+    });
+  }
+  useEffect(() => {
+    const distro = status?.wsl.defaultDistro;
+    if (!distro) return;
+    let active = true, pending = false;
+    const refresh = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const result = await getNativeApplications(distro);
+        if (!active) return;
+        const sessions = result.sessions || [];
+        const updates = sessions.filter(session => !nativeActivations.current.has(session.id) || (session.activation || 0) > nativeActivations.current.get(session.id)!);
+        for (const session of updates.sort((left, right) => (left.activation || 0) - (right.activation || 0))) showNativeApplication(session);
+        const live = new Set(sessions.map(session => session.id));
+        for (const id of nativeActivations.current.keys()) if (!live.has(id)) nativeActivations.current.delete(id);
+      } catch { /* Existing application frames keep their own reconnect controls. */ }
+      finally { pending = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 3000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [status?.wsl.defaultDistro]);
+
   function openAssistant(input: Omit<AssistantRequest, "id"> = {}, forceNew = false) {
     const layer = nextLayer.current++;
     setWindows(current => {
@@ -478,6 +541,11 @@ export default function App() {
 
   async function closeWindow(id: string) {
     const item = windows.find(item => item.id === id);
+    if (item?.application) {
+      try { await closeNativeApplication(item.application); setDesktopMessage("Close requested. Complete any save or confirmation dialog inside the application."); }
+      catch (error) { setDesktopMessage(error instanceof Error ? error.message : "The application session operation failed."); }
+      return;
+    }
     if (item?.dirty) {
       if (!window.confirm(t("Close this file? A local recovery draft will be kept; the Linux file will not be changed."))) return;
       if (!item.distro || !item.path) return;
@@ -643,7 +711,7 @@ export default function App() {
   const activeWindow = [...visibleWindows].sort((left, right) => right.layer - left.layer)[0]
     ?? [...windows].sort((left, right) => right.layer - left.layer)[0];
   const activeTarget = activeWindow?.kind === "feature"
-    ? activeWindow.surface ?? "files"
+    ? activeWindow.application?.app ?? activeWindow.surface ?? "files"
     : activeWindow?.tab ?? "terminal";
   const summaries: WindowSummary[] = [...windows]
     .sort((left, right) => right.layer - left.layer)
@@ -653,7 +721,8 @@ export default function App() {
       kind: item.kind,
       target: item.kind === "feature" ? item.surface ?? "files" : item.tab ?? "terminal",
       minimized: item.minimized,
-      active: item.id === activeWindow?.id
+      active: item.id === activeWindow?.id,
+      applicationId: item.application?.app
     }));
 
   function windowStyle(item: DesktopWindow) {
@@ -684,13 +753,15 @@ export default function App() {
         onOpenTab={openTab}
         onNewTerminal={() => openTab("terminal", true)}
         onOpenSurface={openSurface}
+        onOpenComputerSettings={openComputerPreferences}
+        onOpenDesktopApp={openDesktopApp}
         onFocusWindow={focusWindow}
         onShowDesktop={minimizeAllWindows}
         onRefresh={refresh}
         onSaveWorkspace={saveLayout}
         onRestoreWorkspace={restoreLayout}
       />
-      <DesktopShortcuts onOpenTab={openTab} onOpenSurface={openSurface} onOpenFiles={openFileWindow} />
+      <DesktopShortcuts onOpenTab={openTab} onOpenSurface={openSurface} onOpenFiles={openFileWindow} onOpenDesktopApp={openDesktopApp} />
       {windows.map((item) => item.kind === "terminal" ? (
         <TerminalWindow
           key={item.id}
@@ -719,6 +790,16 @@ export default function App() {
           onResizeStart={(direction, event) => startWindowResize(item.id, direction, event)}
           onClose={() => void closeWindow(item.id)}
         />
+      ) : item.application ? (
+        <Suspense key={item.id} fallback={null}><NativeApplicationWindow
+          session={item.application} minimized={item.minimized} maximized={item.maximized} focused={item.id === activeWindow?.id}
+          enabled={item.distro === status?.wsl.defaultDistro} style={windowStyle(item)}
+          onFocus={() => focusWindow(item.id)} onDragStart={event => startWindowDrag(item.id, event)}
+          onMinimize={() => minimizeWindow(item.id)} onToggleMaximize={() => toggleMaximizeWindow(item.id)}
+          onResizeStart={(direction, event) => startWindowResize(item.id, direction, event)} onClose={() => void closeWindow(item.id)}
+          onExited={() => setWindows(current => current.filter(value => value.id !== item.id))}
+          onOpenBrowser={() => openDesktopApp("firefox")}
+        /></Suspense>
       ) : (
         <FeatureWindow
           key={item.id}
@@ -748,9 +829,11 @@ export default function App() {
           onAttachTerminal={attachTerminal}
           operationRequest={item.operationRequest}
           assistantRequest={item.assistantRequest}
+          computerSettingsRequest={item.computerSettingsRequest}
           onOpenAssistant={openAssistant}
           onOpenOperations={openOperations}
           onOpenSurface={openSurface}
+          onOpenDesktopApp={openDesktopApp}
         />
       ))}
       <SystemRail
@@ -760,7 +843,8 @@ export default function App() {
         onOpenSurface={openSurface}
         onOpenOperations={openOperations}
       />
-      <Dock active={activeTarget} windows={summaries} onFocusWindow={focusWindow} onOpenTab={openTab} onOpenSurface={openSurface} onOpenFiles={openFileWindow} />
+      <Dock active={activeTarget} windows={summaries} onFocusWindow={focusWindow} onOpenTab={openTab} onOpenSurface={openSurface} onOpenFiles={openFileWindow} onOpenDesktopApp={openDesktopApp} />
+      {appRequest && <Suspense fallback={null}><DesktopAppLauncher key={appRequest.key} request={appRequest} onClose={() => setAppRequest(null)} onOpened={setDesktopMessage} onReady={showNativeApplication} /></Suspense>}
       {desktopMessage && <div className="desktop-message" role="status">{t(desktopMessage)}<button onClick={() => setDesktopMessage("")}>{t("Close")}</button></div>}
       {bridgeError && (
         <div className="bridge-toast">

@@ -52,6 +52,32 @@ class FileTests(unittest.TestCase):
         self.assertFalse(source.exists())
         self.assertEqual((destination / source.name).read_text(), "original")
 
+    def test_new_file_is_empty_exactly_named_and_never_replaces_existing_items(self):
+        for name in ("main.py", ".gitignore", "LICENSE", "new \u6587\u4ef6.md"):
+            result = self.call("file_action", action="create-file", path="~", name=name)
+            self.assertEqual(result["path"], str(self.home / name))
+            self.assertEqual((self.home / name).read_bytes(), b"")
+        self.call("file_action", action="create-file", path="~", name="data.json", content="{}\n")
+        self.assertEqual(json.loads((self.home / "data.json").read_text()), {})
+        self.call("file_action", action="create-file", path="~", name="example.sh")
+        self.assertEqual((self.home / "example.sh").stat().st_mode & 0o111, 0)
+        existing = self.make("preserve.txt", "unchanged")
+        with self.assertRaises(FileExistsError):
+            self.call("file_action", action="create-file", path="~", name=existing.name)
+        self.assertEqual(existing.read_text(), "unchanged")
+        folder = self.home / "a-directory"
+        folder.mkdir()
+        with self.assertRaises(FileExistsError):
+            self.call("file_action", action="create-file", path="~", name=folder.name)
+        self.assertTrue(folder.is_dir())
+        (self.home / "a-link").symlink_to(existing)
+        with self.assertRaises(FileExistsError):
+            self.call("file_action", action="create-file", path="~", name="a-link")
+        self.assertEqual(existing.read_text(), "unchanged")
+        for name in ("../escape", "sub/path", "\0", "\u6587" * 86):
+            with self.assertRaises(ValueError):
+                self.call("file_action", action="create-file", path="~", name=name)
+
     def test_boundaries_and_symlinks(self):
         outside = self.home / "outside"
         outside.symlink_to("/tmp", target_is_directory=True)

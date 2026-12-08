@@ -1,0 +1,16 @@
+THIRD-PARTY APPLICATION IDENTIFIERS
+
+The unmodified Firefox and Visual Studio Code icons are used only to identify
+and open those third-party applications. They are not Solara branding and are
+not covered by Solara's MIT license. No affiliation, endorsement or sponsorship
+by Mozilla or Microsoft is claimed.
+
+Firefox and its logo are trademarks of Mozilla.org in the U.S. and other
+countries. See https://www.mozilla.org/en-US/foundation/trademarks/policy/
+Source: Mozilla's official Firefox browser branding directory.
+
+Visual Studio Code, VS Code and its icon are trademarks of Microsoft Corporation.
+All rights reserved. See https://code.visualstudio.com/brand
+Source: Microsoft's published stable branding icon.
+
+Exact source URLs and SHA-256 checksums are recorded in manifest.json.

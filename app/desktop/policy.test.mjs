@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { desktopPort, isFileDownload, isInternalUrl, isSolaraBridge, windowBounds } from "./policy.mjs";
+import { desktopPort, isFileDownload, isInternalUrl, isAppDisplayUrl, isSolaraBridge, windowBounds } from "./policy.mjs";
 
 const base = "http://127.0.0.1:4173";
+
+test("only the capability-scoped local application display endpoint accepts WebSockets", () => {
+  const url = "ws://127.0.0.1:4173/api/desktop-apps/sessions/48b4ec0a-3d74-4d43-a8b2-6b252f487e60/display?token=" + "a".repeat(48);
+  assert.equal(isAppDisplayUrl(url, base), true);
+  for (const value of [url.replace(":4173", ":4174"), url.replace("127.0.0.1", "evil.invalid"), url.replace("/display", "/anything"), url + "&extra=true", url.replace(/a{48}$/, "bad"), url.replace("ws:", "wss:")]) assert.equal(isAppDisplayUrl(value, base), false);
+});
 
 test("desktop uses a validated loopback port", () => {
   assert.equal(desktopPort(), 4173);

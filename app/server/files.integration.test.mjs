@@ -13,7 +13,7 @@ test("real Linux file operations, Trash and editor are isolated and guarded", { 
   const filesSource = readFileSync(new URL("./linux_files.py", import.meta.url), "utf8");
   const result = await callLinuxHelper(process.env.SOLARA_TEST_DISTRO || "Ubuntu", "test", { filesSource }, source, { timeoutMs: 55000 });
   assert.equal(result.passed, true, result.output);
-  assert.equal(result.tests, 10);
+  assert.equal(result.tests, 11);
 });
 
 test("real Linux file HTTP streaming supports ranges, HEAD, ETag and safe content types", { skip: process.env.SOLARA_TEST_WSL !== "1", timeout: 60000 }, async t => {

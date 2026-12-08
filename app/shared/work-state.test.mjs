@@ -26,6 +26,14 @@ test("window snapshots retain paths, layouts and session references but never ex
   assert.equal(readDesktopSnapshot({ version: 99, windows: [] }), null);
 });
 
+test("native application passwords and display capabilities never enter saved desktops or workspaces", () => {
+  const native = { ...view("application-1"), surface: "application", application: { id: "private-session", password: "private-password", token: "private-capability" } };
+  const snapshot = desktopSnapshot([view("viewer-1"), native]);
+  assert.equal(snapshot.windows.length, 1);
+  assert.doesNotMatch(JSON.stringify(snapshot), /private-session|private-password|private-capability/);
+  assert.equal(mergeWorkspaceWindows([native], [], {}).length, 1);
+});
+
 test("corrupt and oversized snapshots cannot create arbitrary windows or hide their controls", () => {
   const items = [null, { ...view("viewer-1"), x: 99999, y: 99999, width: 99999, height: 99999 }, view("viewer-1"), { ...view("bad-1"), surface: "unknown" }, view("bad-2", "../../private")];
   const result = normalizeWindows(items, { width: 650, height: 800 });

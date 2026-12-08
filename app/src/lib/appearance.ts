@@ -6,6 +6,7 @@ import type {
   WallpaperType
 } from "../types";
 import { t } from "./i18n";
+import { getVideoPreview } from "./wallpaper-preview";
 
 const DATABASE_NAME = "solara-appearance";
 const DATABASE_VERSION = 1;
@@ -375,42 +376,6 @@ async function processImageWallpaper(file: File): Promise<WallpaperRecord> {
   };
 }
 
-function waitForVideoEvent(
-  video: HTMLVideoElement,
-  events: string[],
-  timeoutMs: number,
-  errorMessage: string
-) {
-  return new Promise<void>((resolve, reject) => {
-    let settled = false;
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      events.forEach((event) => video.removeEventListener(event, finish));
-      video.removeEventListener("error", fail);
-    };
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve();
-    };
-    const fail = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error("This video could not be decoded."));
-    };
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error(errorMessage));
-    }, timeoutMs);
-    events.forEach((event) => video.addEventListener(event, finish, { once: true }));
-    video.addEventListener("error", fail, { once: true });
-  });
-}
-
 async function processVideoWallpaper(file: File): Promise<WallpaperRecord> {
   if (!["video/mp4", "video/webm"].includes(file.type)) {
     throw new Error("Dynamic wallpapers support MP4 and WebM video.");
@@ -420,49 +385,17 @@ async function processVideoWallpaper(file: File): Promise<WallpaperRecord> {
   }
 
   const objectUrl = URL.createObjectURL(file);
-  const video = document.createElement("video");
-  video.muted = true;
-  video.playsInline = true;
-  video.preload = "metadata";
-  video.src = objectUrl;
-  video.style.position = "fixed";
-  video.style.width = "1px";
-  video.style.height = "1px";
-  video.style.opacity = "0";
-  video.style.pointerEvents = "none";
-  document.body.append(video);
-
   try {
-    const metadataReady = waitForVideoEvent(
-      video,
-      ["loadedmetadata"],
-      8_000,
-      "Timed out while reading the video metadata."
-    );
-    video.load();
-    await metadataReady;
-    if (!video.videoWidth || !video.videoHeight) throw new Error("The video has no usable frame.");
-
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      const frameReady = waitForVideoEvent(
-        video,
-        ["loadeddata", "canplay", "seeked"],
-        8_000,
-        "Timed out while decoding the video preview frame."
-      );
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      video.currentTime = duration > 0.1 ? Math.min(0.35, duration * 0.08) : 0;
-      await frameReady;
-    }
-
-    const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+    const posterUrl = await getVideoPreview(objectUrl);
+    const image = new Image();
+    image.src = posterUrl;
+    await image.decode();
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas video processing is unavailable.");
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const posterUrl = await canvasToDataUrl(canvas);
+    context.drawImage(image, 0, 0);
     const dataUrl = await readFileAsDataUrl(file);
     return {
       id: `wallpaper-${crypto.randomUUID()}`,
@@ -475,8 +408,6 @@ async function processVideoWallpaper(file: File): Promise<WallpaperRecord> {
     };
   } finally {
     URL.revokeObjectURL(objectUrl);
-    video.removeAttribute("src");
-    video.remove();
   }
 }
 

@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import {
   getMaintenance,
@@ -8,6 +8,8 @@ import {
 import type {
   AppearanceState,
   AssistantRequest,
+  ComputerSettingsRequest,
+  DesktopAppId,
   FeatureSurface,
   MaintenancePayload,
   ShellRequest,
@@ -29,6 +31,8 @@ import { ContainersView } from "./ContainersView";
 import { WallpaperSettings } from "./WallpaperSettings";
 import { ActivityMonitor } from "./ActivityMonitor";
 import { WindowResizeHandles } from "./WindowResizeHandles";
+const FileOpeningSettings = lazy(() => import("./FileOpeningSettings").then(module => ({ default: module.FileOpeningSettings })));
+const ComputerControls = lazy(() => import("./ComputerControls").then(module => ({ default: module.ComputerControls })));
 import type { ResizeDirection } from "./WindowResizeHandles";
 
 type FeatureData = MaintenancePayload | FeatureSurface;
@@ -38,6 +42,7 @@ const surfaceInfo: Record<FeatureSurface, {
   description: string;
   icon: Parameters<typeof Icon>[0]["name"];
 }> = {
+  application: { title: "Linux application", description: "Native Linux application inside Solara.", icon: "apps" },
   files: {
     title: "Files",
     description: "Browse and manage files in your Linux distribution.",
@@ -148,19 +153,24 @@ function SettingsView({
   onOpenOperations,
   appearance,
   onAppearanceChange,
-  refreshToken
+  refreshToken,
+  request,
+  visible
 }: {
   status: StatusPayload | null;
   onOpenOperations: (request?: Omit<OperationRequest, "id">) => void;
   appearance: AppearanceState;
   onAppearanceChange: (appearance: AppearanceState) => void;
   refreshToken: number;
+  request?: ComputerSettingsRequest;
+  visible: boolean;
 }) {
-  const [section, setSection] = useState<"appearance" | "language" | "system">("appearance");
+  const [section, setSection] = useState<"appearance" | "language" | "applications" | "system" | "host">(request?.section || "appearance");
   const [details, setDetails] = useState<SystemDetailsPayload | null>(null);
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const distro = status?.wsl.defaultDistro;
+  useEffect(() => { if (request) setSection(request.section); }, [request?.id]);
 
   useEffect(() => {
     if (section !== "system" || !distro) return;
@@ -186,9 +196,17 @@ function SettingsView({
             <Icon name="globe" />
             <span><strong>{t("Language")}</strong><small>{t("Interface language")}</small></span>
           </button>
+          <button className={section === "applications" ? "active" : ""} onClick={() => setSection("applications")}>
+            <Icon name="apps" />
+            <span><strong>{t("Default applications")}</strong><small>{t("File opening preferences")}</small></span>
+          </button>
         </div>
         <div>
           <small>{t("System")}</small>
+          <button className={section === "host" ? "active" : ""} onClick={() => setSection("host")}>
+            <Icon name="desktop" />
+            <span><strong>{t("Computer controls")}</strong><small>{t("Sound, display, and wireless")}</small></span>
+          </button>
           <button className={section === "system" ? "active" : ""} onClick={() => setSection("system")}>
             <Icon name="cpu" />
             <span><strong>{t("Distribution")}</strong><small>{t("Identity and services")}</small></span>
@@ -196,7 +214,9 @@ function SettingsView({
         </div>
       </nav>
       <main className="settings-content">
+        {section === "host" && <Suspense fallback={<p className="computer-notice">{t("Reading computer controls...")}</p>}><ComputerControls active={visible} /></Suspense>}
         {section === "language" && <LanguageSettings />}
+        {section === "applications" && <Suspense fallback={<LoadingState />}><FileOpeningSettings /></Suspense>}
         {section === "appearance" && (
           <WallpaperSettings appearance={appearance} onChange={onAppearanceChange} />
         )}
@@ -286,9 +306,11 @@ export function FeatureWindow({
   onAttachTerminal,
   operationRequest,
   assistantRequest,
+  computerSettingsRequest,
   onOpenAssistant,
   onOpenOperations,
-  onOpenSurface
+  onOpenSurface,
+  onOpenDesktopApp
 }: {
   surface: FeatureSurface;
   status: StatusPayload | null;
@@ -316,7 +338,9 @@ export function FeatureWindow({
   onAttachTerminal: (session: TerminalSession) => void;
   operationRequest?: OperationRequest;
   assistantRequest?: AssistantRequest;
+  computerSettingsRequest?: ComputerSettingsRequest;
   onOpenAssistant: (request?: Omit<AssistantRequest, "id">) => void;
+  onOpenDesktopApp: (id: DesktopAppId, path?: string) => void;
   onOpenOperations: (request?: Omit<OperationRequest, "id">) => void;
   onOpenSurface: (surface: FeatureSurface) => void;
 }) {
@@ -324,7 +348,8 @@ export function FeatureWindow({
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const info = surfaceInfo[surface];
-  const blocked = !status || Boolean(expectedDistro && expectedDistro !== status.wsl.defaultDistro);
+  const foreignDistro = Boolean(expectedDistro && expectedDistro !== status?.wsl.defaultDistro);
+  const blocked = surface !== "system" && (!status || foreignDistro);
   const title = surface === "files" && initialPath === "trash:" ? "Trash" : surface === "viewer" ? initialPath?.split("/").at(-1) || info.title : info.title;
   const displayTitle = surface === "viewer" && initialPath ? title : t(title);
 
@@ -387,20 +412,23 @@ export function FeatureWindow({
             onPreviewFile={onPreviewFile}
             onRunProject={path => onOpenOperations({ tool: "projects", cwd: path })}
             onAskAssistant={path => onOpenAssistant({ cwd: path })}
+            onOpenInCode={path => onOpenDesktopApp("vscode", path)}
             onCommand={onCommand}
             onLocationChange={onLocationChange}
           />
         )}
-        {!blocked && data && surface === "viewer" && <FilePreview status={status} path={initialPath || ""} refreshToken={refreshKey} onDirtyChange={onDirtyChange} onLocationChange={onLocationChange} onClose={onClose} />}
+        {!blocked && data && surface === "viewer" && <FilePreview status={status} path={initialPath || ""} refreshToken={refreshKey} onDirtyChange={onDirtyChange} onLocationChange={onLocationChange} onClose={onClose} onOpenInCode={path => onOpenDesktopApp("vscode", path)} />}
         {data && surface === "software" && <SoftwareCenter status={status} onCommand={onCommand} />}
         {data && surface === "containers" && <ContainersView status={status} refreshToken={refreshKey} visible={!minimized} />}
         {data && surface === "system" && (
           <SettingsView
-            status={status}
+            status={foreignDistro ? null : status}
             onOpenOperations={onOpenOperations}
             appearance={appearance}
             onAppearanceChange={onAppearanceChange}
             refreshToken={refreshKey}
+            request={computerSettingsRequest}
+            visible={!minimized}
           />
         )}
         {data && surface === "maintenance" && <MaintenanceView data={data as MaintenancePayload} onPlan={onPlan} onOpenOperations={onOpenOperations} onOpenSurface={onOpenSurface} />}

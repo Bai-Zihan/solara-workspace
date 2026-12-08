@@ -8,7 +8,13 @@
 
 ## UI 与 Electron
 
-生产依赖版本以 `app/package-lock.json` 为准。React、CodeMirror、CodeMirror Vim、xterm.js 等实际安装依赖的许可证全文由打包脚本收集到 [THIRD-PARTY-NOTICES.txt](../app/desktop/assets/THIRD-PARTY-NOTICES.txt)。Electron 的 `LICENSE.electron.txt` 和 `LICENSES.chromium.html` 保留在便携目录中。
+生产依赖版本以 `app/package-lock.json` 为准。React、CodeMirror、CodeMirror Vim、xterm.js、noVNC、ws 等实际安装依赖的许可证全文由打包脚本收集到 [THIRD-PARTY-NOTICES.txt](../app/desktop/assets/THIRD-PARTY-NOTICES.txt)。Electron 的 `LICENSE.electron.txt` 和 `LICENSES.chromium.html` 保留在便携目录中。
+
+## 第三方应用标识
+
+内嵌 Firefox 和 Visual Studio Code 保留未修改的官方图标，用于识别对应应用，不属于 Solara 品牌或 MIT 授权的原创图形。Mozilla、Microsoft 的商标及其他权利仍归其各自所有者；不表示合作、赞助或背书。
+
+来源、SHA-256 和上游品牌规范链接见 [app-icons/manifest.json](../app/public/app-icons/manifest.json)，随源码和构建保留 [NOTICE.txt](../app/public/app-icons/NOTICE.txt)。应用本体不在仓库中，通过确认后的官方安装流程获取。
 
 ## Codex 与辅助程序
 
@@ -27,7 +33,7 @@
 
 这次没有重写既有 Git 历史；历史提交中的可见性不代表这些媒体获得 MIT 授权。已有本地副本和旧客户端不会因源码更新被主动删除。用户可以在应用中导入自己有权使用的图片或循环视频，导入不会自动上传。
 
-生产构建关闭 Vite 的整目录 public 复制，只复制 `desktop/release-policy.mjs` 中的原创素材白名单。即使开发机仍保留旧媒体或其他未跟踪文件，也不会自动被装进发行包。
+生产构建关闭 Vite 的整目录 public 复制，只复制 `desktop/release-policy.mjs` 中的原创素材与带来源记录的应用标识白名单。即使开发机仍保留旧媒体或其他未跟踪文件，也不会自动被装进发行包。
 
 ## 截图
 

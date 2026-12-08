@@ -1,6 +1,7 @@
 import { t } from "../lib/i18n";
 import { SystemMessage } from "./SystemMessage";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { fileContentUrl, getFileInfo, openFile, saveFile } from "../lib/api";
 import { filesChanged } from "../lib/fileClipboard";
 import { discardDraft, flushDraft, loadDraft, stageDraft, subscribeDraft, type DraftStatus } from "../lib/drafts";
@@ -10,6 +11,7 @@ import type { EditorPosition } from "./CodeEditor";
 import type { FilePreviewPayload, StatusPayload } from "../types";
 import { Icon } from "./Icon";
 import "./file-tools.css";
+import { FileOpenDialog, type ConcreteFileOpener } from "./FileOpenDialog";
 const CodeEditor = lazy(() => import("./CodeEditor").then(module => ({ default: module.CodeEditor })));
 
 class EditorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -18,13 +20,14 @@ class EditorBoundary extends Component<{ children: ReactNode; fallback: ReactNod
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export function FilePreview({ status, path, refreshToken, onDirtyChange, onLocationChange, onClose }: {
+export function FilePreview({ status, path, refreshToken, onDirtyChange, onLocationChange, onClose, onOpenInCode }: {
   status: StatusPayload | null;
   path: string;
   refreshToken: number;
   onDirtyChange: (dirty: boolean) => void;
   onLocationChange: (path: string, title: string) => void;
   onClose: () => void;
+  onOpenInCode?: (path: string) => void;
 }) {
   const distro = status?.wsl.defaultDistro;
   const [file, setFile] = useState<FilePreviewPayload | null>(null);
@@ -33,6 +36,7 @@ export function FilePreview({ status, path, refreshToken, onDirtyChange, onLocat
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [mediaError, setMediaError] = useState(false);
+  const [choosingApp, setChoosingApp] = useState(false);
   const [recovery, setRecovery] = useState<EditorDraft | null>(null);
   const [draftStatus, setDraftStatus] = useState<DraftStatus>({ saving: false, savedAt: 0, error: "" });
   const [draftError, setDraftError] = useState("");
@@ -139,7 +143,8 @@ export function FilePreview({ status, path, refreshToken, onDirtyChange, onLocat
     try {
       const result = await saveFile(file.path, text, baseVersion.current, distro);
       baseVersion.current = result.version; dirtyRef.current = false;
-      setFile(result);
+      // Vim's :wq continuation must see the saved window state before closing.
+      flushSync(() => { setFile(result); callbacks.current.onDirtyChange(false); });
       setMessage("Saved to Linux");
       if (distro) { try { await discardDraft(distro, result.path); setDraftError(""); } catch { setDraftError("Saved to Linux, but the old recovery draft could not be removed."); } }
       filesChanged(distro);
@@ -159,6 +164,14 @@ export function FilePreview({ status, path, refreshToken, onDirtyChange, onLocat
     catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to open Linux app"); }
   }
 
+  function openUsing(opener: ConcreteFileOpener) {
+    setChoosingApp(false);
+    if (!file || opener === "builtin") return;
+    if (opener === "linux") { void openNative(); return; }
+    if (dirty && !window.confirm(t("The Linux app will open the saved version, without your unsaved edits. Continue?"))) return;
+    onOpenInCode?.(file.path);
+  }
+
   const contentUrl = file ? fileContentUrl(file.path, distro) : "";
   return <div className="file-preview" onKeyDown={event => {
     if (event.defaultPrevented || (event.target as HTMLElement).closest(".cm-editor")) return;
@@ -171,6 +184,7 @@ export function FilePreview({ status, path, refreshToken, onDirtyChange, onLocat
         <button disabled={!dirty && !recovery || busy} onClick={() => void load(true)}>{t("Revert")}</button>
       </>}
       <button disabled={!file || busy} onClick={() => void openNative()}>{t("Open in Linux app")}</button>
+      <button disabled={!file || busy} onClick={() => setChoosingApp(true)}>{t("Open with...")}</button>
       {file && <a href={fileContentUrl(file.path, distro, true)} download={file.name}>{t("Download")}</a>}
     </div>
     {error && <div className="preview-notice error" role="alert"><SystemMessage text={error} /><button disabled={busy} onClick={() => void load(true)}>{t("Reload from disk")}</button></div>}
@@ -190,5 +204,6 @@ export function FilePreview({ status, path, refreshToken, onDirtyChange, onLocat
     {file?.kind === "pdf" && <iframe className="pdf-preview" title={file.name} src={contentUrl} />}
     {file && (file.kind === "binary" || file.kind === "large-text") && <div className="file-state"><Icon name="document" /><strong>{file.kind === "large-text" ? t("Too large for the built-in editor") : t("No built-in preview for this format")}</strong><span>{t("Open with an installed Linux application or download the original file. Executable files are never run automatically.")}</span></div>}
     <footer className="preview-status"><span>{message ? <SystemMessage text={message} kind="status" /> : (file?.kind === "text" ? file.editable ? t("UTF-8 - :w or Ctrl+S to save") : t("Read-only file") : file?.mime || t("File preview"))}</span><span>{file ? `${(file.sizeBytes / 1024).toFixed(1)} KB${dirty ? t(" - Unsaved changes") : ""}` : ""}</span></footer>
+    {choosingApp && file && <FileOpenDialog path={file.path} allowCode={Boolean(onOpenInCode)} onClose={() => setChoosingApp(false)} onOpen={openUsing} />}
   </div>;
 }

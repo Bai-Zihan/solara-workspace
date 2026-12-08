@@ -1,6 +1,6 @@
 import { t } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import type { FeatureSurface, WindowSummary, WorkspaceTab } from "../types";
+import type { DesktopAppId, FeatureSurface, WindowSummary, WorkspaceTab } from "../types";
 import { Icon } from "./Icon";
 import { LauncherIcon, type LauncherName } from "./LauncherIcon";
 
@@ -9,6 +9,7 @@ type DockItem = {
   icon: LauncherName;
   tab?: WorkspaceTab;
   surface?: FeatureSurface;
+  external?: DesktopAppId;
 };
 
 const items: DockItem[] = [
@@ -16,6 +17,8 @@ const items: DockItem[] = [
   { label: "操作中心", icon: "book", surface: "operations" },
   { label: "Codex 助手", icon: "spark", surface: "assistant" },
   { label: "Files", icon: "folder", surface: "files" },
+  { label: "Firefox", icon: "browser", external: "firefox" },
+  { label: "VS Code", icon: "editor", external: "vscode" },
   { label: "Software", icon: "apps", surface: "software" },
   { label: "Containers", icon: "box", surface: "containers" },
   { label: "Settings", icon: "settings", surface: "system" },
@@ -28,21 +31,24 @@ export function Dock({
   onFocusWindow,
   onOpenTab,
   onOpenSurface,
-  onOpenFiles
+  onOpenFiles,
+  onOpenDesktopApp
 }: {
-  active: WorkspaceTab | FeatureSurface;
+  active: WorkspaceTab | FeatureSurface | DesktopAppId;
   windows: WindowSummary[];
   onFocusWindow: (id: string) => void;
   onOpenTab: (tab: WorkspaceTab, forceNew?: boolean) => void;
   onOpenSurface: (surface: FeatureSurface, forceNew?: boolean) => void;
   onOpenFiles: (path?: string, forceNew?: boolean) => void;
+  onOpenDesktopApp: (id: DesktopAppId, path?: string) => void;
 }) {
   const [menu, setMenu] = useState<DockItem | null>(null);
   const root = useRef<HTMLElement>(null), menuRef = useRef<HTMLDivElement>(null);
-  const matches = (item: DockItem) => windows.filter(value => item.tab ? ["terminal", "guide", "tasks"].includes(value.target) : value.target === item.surface);
+  const matches = (item: DockItem) => windows.filter(value => item.external ? value.applicationId === item.external : item.tab ? ["terminal", "guide", "tasks"].includes(value.target) : value.target === item.surface);
   const open = (item: DockItem, forceNew = false) => {
     setMenu(null);
-    if (item.tab) onOpenTab(item.tab, forceNew);
+    if (item.external) onOpenDesktopApp(item.external);
+    else if (item.tab) onOpenTab(item.tab, forceNew);
     else if (item.surface === "files") onOpenFiles(undefined, forceNew);
     else if (item.surface) onOpenSurface(item.surface, forceNew);
   };
@@ -60,16 +66,16 @@ export function Dock({
         return (
         <button
           key={item.label}
-          className={`dock-app ${(item.tab || item.surface) === active ? "active" : ""} ${opened.length ? "running" : ""}`}
+          className={`dock-app ${(item.external || item.tab || item.surface) === active ? "active" : ""} ${opened.length ? "running" : ""}`}
           aria-label={t(item.label)}
-          aria-haspopup="menu"
-          aria-expanded={menu === item}
+          aria-haspopup={item.external ? undefined : "menu"}
+          aria-expanded={item.external ? undefined : menu === item}
           onClick={event => event.shiftKey || opened.length < 2 ? open(item, event.shiftKey) : setMenu(current => current === item ? null : item)}
-          onContextMenu={event => { event.preventDefault(); setMenu(item); }}
+          onContextMenu={event => { event.preventDefault(); if (!item.external) setMenu(item); }}
           onKeyDown={event => {
-            if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10" || event.key === "ArrowUp") { event.preventDefault(); setMenu(item); }
+            if (!item.external && (event.key === "ContextMenu" || event.shiftKey && event.key === "F10" || event.key === "ArrowUp")) { event.preventDefault(); setMenu(item); }
           }}
-          title={t("{0}{1} · Shift-click for a new window; right-click to switch", { 0: t(item.label), 1: opened.length ? t(" · {0} windows", { 0: opened.length }) : "" })}
+          title={item.external ? t("Open or restore {0} inside Solara", { 0: t(item.label) }) : t("{0}{1} · Shift-click for a new window; right-click to switch", { 0: t(item.label), 1: opened.length ? t(" · {0} windows", { 0: opened.length }) : "" })}
         >
           <LauncherIcon icon={item.icon} compact />
           <span className="dock-label">{t(item.label)}</span>

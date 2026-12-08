@@ -29,6 +29,7 @@ An early WSL-first desktop shell combining:
 - an APT software center for discovery, installed packages, and updates
 - simulated dependency plans before every install, remove, or upgrade action
 - installed WSLg desktop launcher discovery plus CLI executable fallbacks
+- Firefox and VS Code launchers, with confirmed automatic setup when missing
 - apt package statistics, updates, and cleanup
 
 ## Run
@@ -106,6 +107,41 @@ Open `http://127.0.0.1:5173`.
 
 The browser route is retained only as a development/testing option. The normal
 `start-solara.cmd` entry no longer opens a browser.
+
+### Windows Computer Controls
+
+The top-right quick settings and Settings > Computer controls operate on the
+Windows host, independently of WSL availability. The desktop provides endpoint
+volume/mute, supported screen brightness (WMI or DDC/CI), Wi-Fi/Bluetooth radio
+switches, a Wi-Fi network picker, and a Bluetooth device list/pairing action.
+The visible fullscreen button and F11 use the native window, not browser kiosk
+mode. F11 and the top bar remain available to leave fullscreen; the choice is
+restored with the window position.
+
+Windows permissions, hardware switches and policy can prevent an operation.
+Unavailable controls are disabled, and a queued radio request is not treated as
+success until its effective state is observed. Some monitors only support their
+physical brightness controls. Wi-Fi scanning may require Windows location
+consent. New open/WPA2-Personal networks and existing Windows profiles can be
+connected directly; enterprise/WPA3 provisioning uses Windows settings. Wi-Fi
+passwords use private JSON stdin to the native helper, never command arguments,
+Solara logs or temporary profile files. Optional saved credentials belong to the
+current user's Windows WLAN profile; unchecked remembrance uses a temporary
+connection profile.
+
+The Bluetooth list shows devices known to Windows; discovery of new devices
+uses the Windows pairing flow rather than holding the quick panel open for an
+unbounded radio scan. Airplane mode opens the real Windows airplane-mode panel; switching two radios
+off is not presented as Windows airplane mode. Bluetooth pairing can show a
+Windows confirmation, and profile-specific connections for already paired devices
+are managed in Windows. Solara does not bypass these system confirmations.
+The helper is lazy, shared, bounded, and stopped after inactivity. Hardware writes
+are exposed only through allowlisted main-frame desktop IPC, not the HTTP bridge.
+No administrator elevation or new runtime dependency is required.
+
+`SOLARA_HOST_INTEGRATION=1 node --test desktop/host-controls.test.mjs` additionally
+checks the real Windows reads and an unchanged-value volume write. It does not
+disconnect networks, toggle radios, pair devices, or change screen brightness.
 
 ### Interface Language
 
@@ -300,6 +336,97 @@ a sandbox CSP rather than executing supplied HTML/scripts on the app origin.
 Native opening uses the distribution's configured `xdg-open`/GIO handler and
 reports missing handlers. WSLg applications open as their own Windows-managed
 windows, not embedded web windows.
+
+### Firefox and VS Code
+
+Desktop shortcuts, the Dock and Applications menu launch Linux Firefox and Linux
+VS Code inside Solara windows. File-manager context menus open the selected Linux
+file or folder in that same embedded editor. Windows VS Code remains independent:
+launching it from Windows still opens a Windows window. Solara no longer selects
+the Windows editor for these desktop entries.
+Both apps retain their original UI and unmodified publisher icons. The icons are
+third-party identifiers, not Solara branding or MIT-licensed artwork; their
+sources, hashes and trademark notices ship in `public/app-icons/`.
+
+Each app runs as the regular Linux user on a private TigerVNC X11 display with
+Openbox. The noVNC library renders its real pixels and forwards input within
+Solara; this is not a reconstructed web version of Firefox or VS Code. Display
+connections use a private mode-0600 Unix socket and WSL stdio, not an exposed VNC
+TCP listener. The local WebSocket bridge checks both origin and a per-session
+capability. Display passwords and capabilities are not written to desktop history.
+Native app frames support movement, resizing, minimization, and maximization.
+The titlebar's application-window list switches between windows created by the
+native app itself; opening another file from Solara reuses the editor's tabs.
+Reloading the interface reconnects to existing sessions. The close button asks
+the Linux app to close, leaving its save prompts interactive instead of killing it.
+Completely quitting Solara ends its native app sessions, so save in the app first.
+Native app profiles live under `~/.local/share/solara-workspace/applications/`;
+Windows application profiles and existing Linux default profiles are not replaced.
+The explicit clipboard dialog transfers text without reading the host clipboard
+automatically. Minimized or hidden views disconnect their display stream without
+ending the application; the display server limits updates to 30 frames per second.
+
+On Windows, new native app sessions read the current enabled manual system proxy.
+A credential-free loopback HTTP proxy shared by HTTP and HTTPS is carried through
+a private WSL stdio relay, avoiding WSL NAT's inability to reach Windows localhost.
+The Linux listener binds only to `127.0.0.1` on an ephemeral port, and Windows
+connects only to the configured local proxy. HTTP CONNECT/TLS bytes pass unchanged;
+no certificates, VPN configuration, firewall rules, or system proxy settings are
+changed. A configured relay failure is not silently retried over a direct route.
+Without a supported enabled proxy, the app keeps its normal Linux networking.
+PAC, remote/authenticated proxies and SOCKS-only configurations are not inherited.
+The native titlebar identifies the route; reopen the app after changing the proxy.
+Firefox retains its own network preferences, so a user-defined browser proxy can
+override its default system-proxy behavior. Extension-specific VS Code networking
+may also use its own settings.
+
+Web links from native apps open in Solara's separate Firefox session for the same
+distribution; `vscode://` callbacks return to its Linux editor. Temporary,
+desktop-specific URL associations are scoped to these private sessions and removed
+on shutdown, without replacing the user's default `mimeapps.list` or Windows
+handlers. If Firefox is missing, the app shows the regular installation prompt
+instead of installing silently. Routed URLs are not saved in desktop history or
+public session descriptors. Account login, permissions, privacy choices and OAuth
+approval remain interactive and are never confirmed automatically.
+
+Missing Linux apps and graphical components require confirmation with a package
+list. Automatic installation currently targets
+APT-based Ubuntu/Debian distributions. Firefox uses Mozilla's official repository
+with its pinned publisher fingerprint. Linux VS Code uses Microsoft's update
+metadata and official Debian package, verifies SHA-256, and enables the package's
+official update repository. Dependencies and repository files may be added; existing
+repository configuration is not overwritten. No Windows browser defaults are set,
+no application sandbox is disabled, and VS Code workspace trust remains enabled.
+Network access to the publishers is required. Installation confirmations expire
+and cannot be replayed. Built-in app sessions do not require WSLg; explicitly
+choosing a system Linux handler outside Solara may still require it.
+
+Tests: `node --test server/embedded-apps.test.mjs server/application-proxy.test.mjs`
+checks application ownership, URL routing, confirmation boundaries, local display
+authentication and bounded proxy flow control. On Windows with WSL installed,
+`SOLARA_TEST_WSL=1 node --test server/application-proxy.integration.test.mjs`
+also checks real concurrent binary transfers and graceful EOF using a local echo
+service, without an external account or Internet connection;
+`python3 server/linux_apps_test.py` checks Linux installer guards using
+mocked downloads and package commands. Neither test installs an application.
+
+### Desktop Layout and File Defaults
+
+Desktop icons fill each column from the top. Drag an icon to an empty slot, or
+onto another icon to swap just those two positions. Right-click an icon to choose
+a slot or reset the layout; Ctrl+Arrow moves a focused icon by one slot. Positions
+are saved locally. A smaller viewport temporarily relocates unavailable positions
+without overwriting the saved layout. The duplicate desktop Home entry is removed;
+the file manager's Home sidebar entry remains available.
+
+Double-click opens a file with its default application. Right-click provides
+`Open with...` and `Properties`; the chooser can apply once or remember a file-type
+rule. Settings > Default applications controls text/code defaults and extension
+overrides. The initial default remains Solara's Vim editor and media previews.
+Choosing VS Code uses the embedded Linux editor and never silently installs it.
+Folders always navigate in the file manager. These preferences do not change
+Windows or Linux system associations. The explicitly labelled external Linux
+handler remains available for other installed applications.
 
 Container availability requires a responding engine, not just an installed CLI.
 When the WSL engine is unavailable and Docker Desktop is installed, the bridge

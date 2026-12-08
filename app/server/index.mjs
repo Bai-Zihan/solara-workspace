@@ -11,6 +11,7 @@ import { callFiles, createFilesRouter } from "./files.mjs";
 import { createContainersRouter } from "./containers.mjs";
 import { createOperationsRouter } from "./operations.mjs";
 import { AiManager, createAiRouter } from "./ai.mjs";
+import { createEmbeddedAppsRouter, attachEmbeddedDisplays } from "./embedded-apps.mjs";
 import { APP_VERSION } from "../shared/version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -700,6 +701,7 @@ const files = createFilesRouter({ getDistro: connectedDistro, readBody, json, te
 const containers = createContainersRouter({ getDistro: connectedDistro, readBody, json });
 const operations = createOperationsRouter({ getDistro: connectedDistro, readBody, json,
   testHome: process.env.SOLARA_FILES_TEST_HOME, stateDirectory: process.env.SOLARA_RUNTIME_STATE_DIR });
+const desktopApps = createEmbeddedAppsRouter({ getDistro: connectedDistro, readBody, json });
 
 const runtime = createRuntimeRouter({
   port, readBody, json,
@@ -738,10 +740,11 @@ const server = createServer(async (req, res) => {
   if (await files(req, res, requestUrl)) return;
   if (await containers(req, res, requestUrl)) return;
   if (await operations(req, res, requestUrl)) return;
+  if (await desktopApps(req, res, requestUrl)) return;
   if (await ai(req, res, requestUrl)) return;
 
   if (req.method === "GET" && requestUrl.pathname === "/api/health") {
-    json(res, 200, { app: "solara-workspace", protocol: 1, version: APP_VERSION, pid: process.pid, features: { codex: true } });
+    json(res, 200, { app: "solara-workspace", protocol: 1, version: APP_VERSION, pid: process.pid, features: { codex: true, desktopApps: true, embeddedApps: true, nativeAppNetwork: true } });
     return;
   }
 
@@ -945,11 +948,13 @@ const server = createServer(async (req, res) => {
   json(res, 404, { error: "Not found" });
 });
 
+await attachEmbeddedDisplays(server, desktopApps.manager, port);
 server.listen(port, host, () => {
   console.log(`Solara local bridge listening on http://${host}:${port}`);
 });
 
 function shutdown() {
+  desktopApps.dispose();
   aiManager.dispose();
   runtime.dispose();
   server.close();

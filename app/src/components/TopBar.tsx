@@ -1,19 +1,21 @@
 import { getLocale, t } from "../lib/i18n";
 import { SystemMessage } from "./SystemMessage";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type {
   FeatureSurface,
   StatusPayload,
   WindowSummary,
-  WorkspaceTab
+  WorkspaceTab,
+  DesktopAppId
 } from "../types";
-import { openHostSettings, runWslAction } from "../lib/api";
+import { runWslAction } from "../lib/api";
+import { useFullscreen } from "../lib/host-controls";
 import { removeWorkspace, useSavedWorkspaces, type SavedWorkspace } from "../lib/workbench";
 import { Icon } from "./Icon";
 import { LauncherIcon, type LauncherName } from "./LauncherIcon";
+const ComputerControls = lazy(() => import("./ComputerControls").then(module => ({ default: module.ComputerControls })));
 
 type TopbarMenu = "workspaces" | "applications" | "calendar" | "system" | null;
-type SystemSection = "network" | "audio" | "power";
 
 const applications: Array<{
   label: string;
@@ -21,11 +23,14 @@ const applications: Array<{
   icon: LauncherName;
   tab?: WorkspaceTab;
   surface?: FeatureSurface;
+  external?: DesktopAppId;
 }> = [
   { label: "Terminal", description: "Linux shell and command composer", icon: "terminal", tab: "terminal" },
   { label: "操作中心", description: "常用 Linux 操作的图形界面", icon: "book", surface: "operations" },
   { label: "Codex 助手", description: "登录账号或 API，在 WSL 中协助处理项目", icon: "spark", surface: "assistant" },
   { label: "Files", description: "Browse and manage Linux files", icon: "folder", surface: "files" },
+  { label: "Firefox", description: "Browse the web with Linux Firefox", icon: "browser", external: "firefox" },
+  { label: "VS Code", description: "Open Linux VS Code inside Solara", icon: "editor", external: "vscode" },
   { label: "Software", description: "Install and launch Ubuntu applications", icon: "apps", surface: "software" },
   { label: "Containers", description: "Manage Docker or Podman", icon: "box", surface: "containers" },
   { label: "Maintenance", description: "Updates, caches, and package health", icon: "package", surface: "maintenance" },
@@ -45,6 +50,7 @@ function formatTime(date: Date) {
 
 function targetIcon(target: WindowSummary["target"]) {
   const icons: Record<WindowSummary["target"], Parameters<typeof Icon>[0]["name"]> = {
+    application: "apps",
     terminal: "terminal",
     guide: "book",
     tasks: "spark",
@@ -110,6 +116,8 @@ export function TopBar({
   onOpenTab,
   onNewTerminal,
   onOpenSurface,
+  onOpenComputerSettings,
+  onOpenDesktopApp,
   onFocusWindow,
   onShowDesktop,
   onRefresh,
@@ -121,6 +129,8 @@ export function TopBar({
   onOpenTab: (tab: WorkspaceTab) => void;
   onNewTerminal: () => void;
   onOpenSurface: (surface: FeatureSurface) => void;
+  onOpenComputerSettings: () => void;
+  onOpenDesktopApp: (id: DesktopAppId, path?: string) => void;
   onFocusWindow: (id: string) => void;
   onShowDesktop: () => void;
   onRefresh: () => void;
@@ -129,9 +139,9 @@ export function TopBar({
 }) {
   const [now, setNow] = useState(new Date());
   const [menu, setMenu] = useState<TopbarMenu>(null);
-  const [systemSection, setSystemSection] = useState<SystemSection>("network");
   const [systemMessage, setSystemMessage] = useState("");
   const [systemBusy, setSystemBusy] = useState(false);
+  const full = useFullscreen();
   const rootRef = useRef<HTMLElement>(null);
   const layouts = useSavedWorkspaces();
   const [savingWorkspace, setSavingWorkspace] = useState(false), [workspaceName, setWorkspaceName] = useState(""), [workspaceMessage, setWorkspaceMessage] = useState("");
@@ -171,10 +181,9 @@ export function TopBar({
     setMenu((current) => current === nextMenu ? null : nextMenu);
   }
 
-  function toggleSystem(section: SystemSection) {
-    setSystemSection(section);
+  function toggleSystem() {
     setSystemMessage("");
-    setMenu((current) => current === "system" && systemSection === section ? null : "system");
+    toggle("system");
   }
 
   function run(action: () => void) {
@@ -182,20 +191,8 @@ export function TopBar({
     setMenu(null);
   }
 
-  async function openSettings(target: "network" | "sound" | "power") {
-    setSystemBusy(true);
-    setSystemMessage("");
-    try {
-      await openHostSettings(target);
-      setSystemMessage("Windows settings opened.");
-    } catch (error) {
-      setSystemMessage(error instanceof Error ? error.message : "Could not open Windows settings.");
-    } finally {
-      setSystemBusy(false);
-    }
-  }
-
   async function controlWsl(action: "launch" | "shutdown") {
+    if (action === "shutdown" && !window.confirm(t("Shut down WSL? Running Linux terminals and services will be interrupted."))) return;
     setSystemBusy(true);
     setSystemMessage("");
     try {
@@ -210,28 +207,9 @@ export function TopBar({
   }
 
   const host = status?.host;
-  const sectionHeading = systemSection === "network"
-    ? {
-      icon: "wifi" as const,
-      title: host?.networkConnected ? host.networkName || t("Network connected") : t("Network unavailable"),
-      detail: host?.networkConnected ? host.networkInterface || t("Windows host network") : t("No active host interface detected")
-    }
-    : systemSection === "audio"
-      ? {
-        icon: "volume" as const,
-        title: host?.audioAvailable ? t("Audio device ready") : t("Audio status unavailable"),
-        detail: host?.audioName || t("Open Windows sound settings to manage output")
-      }
-      : {
-        icon: "power" as const,
-        title: host?.batteryPresent
-          ? t("{0}% battery{1}", { 0: host.batteryPercent ?? 0, 1: host.batteryCharging ? t(" · charging") : "" })
-          : t("AC power"),
-        detail: status?.wsl.installed
-          ? t("{0} WSL controls", { 0: status.wsl.defaultDistro })
-          : t("No WSL distribution installed for this account")
-      };
-
+  const networkStatus = host?.networkConnected ? host.networkName || t("Network connected") : t("Network unavailable");
+  const audioStatus = host?.audioName || t("Audio settings");
+  const powerStatus = host?.batteryPresent ? t("{0}% battery", { 0: host.batteryPercent ?? 0 }) : t("AC power");
   return (
     <header className="topbar" ref={rootRef}>
       <div className="topbar-left">
@@ -289,7 +267,7 @@ export function TopBar({
               {applications.map((application) => (
                 <button
                   key={application.label}
-                  onClick={() => run(() => application.tab
+                  onClick={() => run(() => application.external ? onOpenDesktopApp(application.external) : application.tab
                     ? onOpenTab(application.tab)
                     : application.surface && onOpenSurface(application.surface))}
                 >
@@ -308,82 +286,32 @@ export function TopBar({
       {menu === "calendar" && <CalendarPanel now={now} />}
 
       <div className="system-icons">
-        <button
-          className={`status-button ${systemSection === "network" && menu === "system" ? "active" : ""} ${host?.networkConnected ? "online" : "offline"}`}
-          onClick={() => toggleSystem("network")}
-          aria-label={t("Network status")}
-          title={host?.networkConnected ? host.networkName || t("Network connected") : t("Network unavailable")}
-        >
-          <Icon name="wifi" />
+        <button className="status-button" disabled={!full.available} onClick={() => void full.toggle()}
+          aria-label={t(full.fullscreen ? "Exit fullscreen" : "Enter fullscreen")} title={t(full.fullscreen ? "Exit fullscreen (F11)" : "Enter fullscreen (F11)")}>
+          <Icon name={full.fullscreen ? "fullscreen-exit" : "fullscreen"} />
         </button>
         <button
-          className={`status-button ${systemSection === "audio" && menu === "system" ? "active" : ""}`}
-          onClick={() => toggleSystem("audio")}
-          aria-label={t("Audio status")}
-          title={host?.audioName || t("Audio settings")}
+          className={`status-button quick-settings-trigger ${menu === "system" ? "active" : ""}`}
+          onClick={toggleSystem}
+          aria-label={t("Quick settings")}
+          aria-description={[networkStatus, audioStatus, powerStatus].join("; ")}
+          aria-expanded={menu === "system"}
+          aria-controls="quick-settings-panel"
+          title={t("Quick settings")}
         >
-          <Icon name="volume" />
-        </button>
-        <button
-          className={`status-button battery-status ${systemSection === "power" && menu === "system" ? "active" : ""}`}
-          onClick={() => toggleSystem("power")}
-          aria-label={t("Power status")}
-          title={host?.batteryPresent ? t("{0}% battery", { 0: host.batteryPercent ?? 0 }) : t("AC power")}
-        >
-          <Icon name="battery" />
-          <span>{host?.batteryPresent ? `${host.batteryPercent ?? 0}%` : t("AC")}</span>
-        </button>
-        <button
-          className={`status-button ${systemSection === "power" && menu === "system" ? "active" : ""}`}
-          onClick={() => toggleSystem("power")}
-          aria-label={t("WSL power controls")}
-          title={t("WSL power controls")}
-        >
-          <Icon name="power" />
+          <span className={`status-indicator network-status ${host?.networkConnected ? "online" : "offline"}`} title={networkStatus} aria-hidden="true"><Icon name="wifi" /></span>
+          <span className="status-indicator audio-status" title={audioStatus} aria-hidden="true"><Icon name="volume" /></span>
+          <span className="status-indicator battery-status" title={powerStatus} aria-hidden="true"><Icon name="battery" /><span className="battery-value">{host?.batteryPresent ? `${host.batteryPercent ?? 0}%` : t("AC")}</span></span>
+          <Icon name="chevron" className="quick-settings-chevron" aria-hidden="true" />
         </button>
         {menu === "system" && (
-          <div className="topbar-panel system-panel">
-            <div className="panel-heading">
-              <span className={systemSection === "network" && host?.networkConnected ? "online" : ""}>
-                <Icon name={sectionHeading.icon} />
-              </span>
-              <div>
-                <strong>{sectionHeading.title}</strong>
-                <small>{sectionHeading.detail}</small>
-              </div>
-            </div>
-            <div className="host-status-grid">
-              <button className={host?.networkConnected ? "enabled" : ""} onClick={() => toggleSystem("network")}>
-                <Icon name="wifi" />
-                <span><strong>{t("Network")}</strong><small>{host?.networkConnected ? host.networkName || t("Connected") : t("Offline")}</small></span>
-              </button>
-              <button className={host?.audioAvailable ? "enabled" : ""} onClick={() => toggleSystem("audio")}>
-                <Icon name="volume" />
-                <span><strong>{t("Audio")}</strong><small>{host?.audioAvailable ? host.audioName || t("Ready") : t("Open settings")}</small></span>
-              </button>
-              <button className={status?.wsl.installed ? "enabled" : ""} onClick={() => run(() => onOpenSurface("system"))}>
-                <Icon name="box" />
-                <span><strong>WSL</strong><small>{status?.wsl.defaultDistro || t("No distribution")}</small></span>
-              </button>
-              <button onClick={() => run(() => onOpenSurface("system"))}>
-                <Icon name="memory" />
-                <span><strong>{t("Memory")}</strong><small>{status?.system.memoryPercent ?? 0}{t("% used")}</small></span>
-              </button>
-            </div>
+          <div className="topbar-panel system-panel" id="quick-settings-panel">
+            <Suspense fallback={<p className="computer-notice">{t("Reading computer controls...")}</p>}><ComputerControls compact onOpenSettings={() => run(onOpenComputerSettings)} /></Suspense>
             <div className="system-menu-actions">
-              {systemSection === "network" && (
-                <button disabled={systemBusy} onClick={() => void openSettings("network")}><Icon name="settings" />{t("Windows network settings")}</button>
-              )}
-              {systemSection === "audio" && (
-                <button disabled={systemBusy} onClick={() => void openSettings("sound")}><Icon name="settings" />{t("Windows sound settings")}</button>
-              )}
-              {systemSection === "power" && (
-                <button disabled={systemBusy} onClick={() => void openSettings("power")}><Icon name="settings" />{t("Windows power settings")}</button>
-              )}
               <button
                 disabled={systemBusy || !status?.wsl.installed}
                 onClick={() => void controlWsl("launch")}
-              ><Icon name="play" />{t("Launch")}{status?.wsl.defaultDistro || "WSL"}</button>
+              ><Icon name="play" />{t("Launch")} {status?.wsl.defaultDistro || "WSL"}</button>
               <button
                 disabled={systemBusy || !status?.wsl.installed}
                 onClick={() => void controlWsl("shutdown")}
@@ -391,6 +319,7 @@ export function TopBar({
               <button disabled={systemBusy} onClick={onRefresh}><Icon name="refresh" />{t("Refresh real status")}</button>
             </div>
             {systemMessage && <div className="system-action-message"><SystemMessage text={systemMessage} kind="status" /></div>}
+            {full.error && <div className="system-action-message"><SystemMessage text={full.error} /></div>}
           </div>
         )}
       </div>

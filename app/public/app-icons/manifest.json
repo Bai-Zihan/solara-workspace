@@ -1,0 +1,18 @@
+{
+  "icons": [
+    {
+      "file": "firefox.png",
+      "source": "https://raw.githubusercontent.com/mozilla-firefox/firefox/main/browser/branding/official/default256.png",
+      "sha256": "395e0e25367f7f8b277213ea18c16c89adb12321a402ca4ba503c41fe1e2fc6f",
+      "owner": "Mozilla",
+      "guidelines": "https://www.mozilla.org/en-US/foundation/trademarks/policy/"
+    },
+    {
+      "file": "vscode.png",
+      "source": "https://code.visualstudio.com/assets/branding/code-stable.png",
+      "sha256": "7ac29e00cd66e549acc2ea6a99a813f92cb23a6d165293be6959845670f0c5a4",
+      "owner": "Microsoft Corporation",
+      "guidelines": "https://code.visualstudio.com/brand"
+    }
+  ]
+}

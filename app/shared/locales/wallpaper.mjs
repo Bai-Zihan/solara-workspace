@@ -2,6 +2,7 @@ export default [
   ["The local wallpaper library could not be opened.", "无法打开本地壁纸库。"], ["{0} is now active.", "已启用 {0}。"],
   ["Processing the wallpaper locally...", "正在本机处理壁纸..."],
   ["Dynamic wallpaper saved. Its first frame was used for theme colors.", "动态壁纸已保存，主题色取自视频首帧。"],
+  ["Dynamic wallpaper saved. Its preview frame was used for theme colors.", "动态壁纸已保存，主题色取自视频预览帧。"],
   ["Wallpaper saved. Theme colors were sampled from the image.", "壁纸已保存，主题色已从图片中提取。"],
   ["Could not add this wallpaper.", "无法添加此壁纸。"], ["{0} was removed from this browser.", "已从本机壁纸库移除 {0}。"],
   ["Could not remove this wallpaper.", "无法移除此壁纸。"], ["Desktop preview", "桌面预览"], ["Current wallpaper", "当前壁纸"],
@@ -25,4 +26,5 @@ export default [
   ["Timed out while reading the video metadata.", "读取视频信息超时。"], ["The video has no usable frame.", "视频中没有可用画面。"],
   ["Timed out while decoding the video preview frame.", "解码视频预览画面超时。"], ["Canvas video processing is unavailable.", "视频处理功能不可用。"],
   ["Dynamic wallpaper", "动态壁纸"], ["Choose a PNG, JPEG, WebP, MP4, or WebM file.", "请选择 PNG、JPEG、WebP、MP4 或 WebM 文件。"],
+  ["Preparing preview...", "正在生成预览..."], ["Preview unavailable", "预览暂不可用"],
 ];

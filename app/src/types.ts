@@ -1,9 +1,10 @@
 export type WorkspaceTab = "terminal" | "guide" | "tasks";
 export type ComposerMode = "shell" | "guided" | "ai";
-export type FeatureSurface = "files" | "viewer" | "software" | "containers" | "system" | "maintenance" | "activity" | "operations" | "assistant";
+export type FeatureSurface = "files" | "viewer" | "software" | "containers" | "system" | "maintenance" | "activity" | "operations" | "assistant" | "application";
 export type OperationTool = "ports" | "services" | "storage" | "projects";
 export interface OperationRequest { id: string; tool?: OperationTool; cwd?: string; query?: string; unit?: string }
 export interface AssistantRequest { id: string; cwd?: string; prompt?: string }
+export interface ComputerSettingsRequest { id: string; section: "host" }
 export type AiProviderId = "account" | "openai" | "deepseek";
 export interface AiStatus { provider: AiProviderId; configured: boolean; requiresLogin: boolean; solaraPath?: string; account: { type: string; email?: string; planType?: string } | null; models: { id: string; name: string; isDefault?: boolean }[]; login?: { pending: boolean; success?: boolean; error?: string } | null }
 export interface AiItem { id: string; type: "user" | "assistant" | "command" | "files" | "notice"; text?: string; command?: string; cwd?: string; output?: string; status?: string; exitCode?: number | null; changes?: { path: string; diff: string; kind?: { type?: string } }[] }
@@ -91,6 +92,13 @@ export interface StatusPayload {
   system: SystemState;
   host: HostState;
 }
+
+export type DesktopAppId = "firefox" | "vscode";
+export interface DesktopAppRequest { id: DesktopAppId; distro: string; path?: string; key: string }
+export interface DesktopAppPlan { token: string; id: DesktopAppId; provider: "linux" | "windows-wsl" | "linux-embedded"; distro: string; packages?: string[] }
+export interface NativeAppSession { id: string; app: DesktopAppId; distro: string; state: "running"; token: string; password: string; path?: string; activation?: number; network?: "windows-proxy" | "linux" }
+export type NativeAppLinkError = "firefox-required" | "open-failed";
+export interface DesktopAppLaunchResult { launched: boolean; provider?: "linux" | "windows-wsl" | "linux-embedded"; plan?: DesktopAppPlan; session?: NativeAppSession; filePath?: string }
 
 export interface TerminalEntry {
   id: number;
@@ -309,6 +317,8 @@ export interface DesktopWindow {
   dirty?: boolean;
   operationRequest?: OperationRequest;
   assistantRequest?: AssistantRequest;
+  computerSettingsRequest?: ComputerSettingsRequest;
+  application?: NativeAppSession;
 }
 
 export interface TerminalSession {
@@ -367,6 +377,7 @@ export interface WindowSummary {
   target: WorkspaceTab | FeatureSurface;
   minimized: boolean;
   active: boolean;
+  applicationId?: DesktopAppId;
 }
 
 export interface PortEntry {

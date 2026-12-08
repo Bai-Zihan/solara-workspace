@@ -18,6 +18,15 @@ export async function auditPublicBundle(directory) {
   if (!await verifyRuntime(path.join(app, "server/bin/runtime"), manifest)) throw new Error("Invalid bundled runtime");
   const noticeManifest = JSON.parse(await readFile(path.join(app, "server/bin/notices/manifest.json"), "utf8"));
   const { createHash } = await import("node:crypto");
+  const wsManifest = JSON.parse(await readFile(path.join(app, "server/vendor/ws/manifest.json"), "utf8"));
+  if (wsManifest.package !== "ws" || wsManifest.version !== metadata.solaraWebSocketVersion) throw new Error("Invalid WebSocket runtime version");
+  const wsFiles = new Set(["manifest.json"]);
+  for (const file of wsManifest.files) {
+    if (!/^(?:package\.json|index\.js|wrapper\.mjs|LICENSE|lib\/[a-z-]+\.js)$/.test(file.path)) throw new Error("Invalid WebSocket runtime path");
+    const actual = createHash("sha256").update(await readFile(path.join(app, "server/vendor/ws", file.path))).digest("hex");
+    if (actual !== file.sha256) throw new Error("Invalid WebSocket runtime checksum");
+    wsFiles.add(file.path);
+  }
   for (const notice of noticeManifest.files) {
     if (path.basename(notice.name) !== notice.name) throw new Error("Unsafe notice name");
     const actual = createHash("sha256").update(await readFile(path.join(app, "server/bin/notices", notice.name))).digest("hex");
@@ -34,9 +43,10 @@ export async function auditPublicBundle(directory) {
       if (entry.isDirectory()) { await walk(file); continue; }
       if (!entry.isFile()) throw new Error(`Unexpected file type: ${relative}`);
       if (relative.startsWith("server/bin/runtime/") && !runtimeFiles.has(relative)) throw new Error(`Unexpected runtime file: ${relative}`);
+      if (relative.startsWith("server/vendor/ws/") && !wsFiles.has(relative.slice("server/vendor/ws/".length))) throw new Error(`Unexpected WebSocket runtime file: ${relative}`);
       files++;
       if (relative.startsWith("dist/") && !relative.startsWith("dist/assets/") && !["index.html", ...PUBLIC_ASSETS].includes(relative.slice(5))) throw new Error(`Unapproved public asset: ${relative}`);
-      if (!/\.(?:json|mjs|cjs|js|css|html|py|md|txt|svg)$/.test(relative)) continue;
+      if (!/\.(?:json|mjs|cjs|js|css|html|py|cs|ps1|md|txt|svg)$/.test(relative)) continue;
       const text = await readFile(file, "utf8");
       if (/[A-Z]:[\\/]+Users[\\/]+(?!Public[\\/]|<)/i.test(text)
           || /(?:sk-(?:proj-|svcacct-)?[a-zA-Z0-9_-]{24,}|gh[pousr]_[a-zA-Z0-9]{30,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(text)

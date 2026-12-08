@@ -18,13 +18,24 @@ test("public metadata carries an exact version/commit but never a builder's sour
 test("local builds keep their existing source shortcut", () => {
   assert.equal(packageMetadata(metadata, { sourceRoot: "local-source" }).solaraSourcePath, "local-source");
 });
-test("production public assets are an explicit, original, inert SVG allowlist", async () => {
-  assert.deepEqual(PUBLIC_ASSETS, ["solara-mark.svg", "solara-dusk.svg"]);
-  for (const name of PUBLIC_ASSETS) {
+test("production public assets explicitly allow original SVG backgrounds and unchanged attributed app icons", async () => {
+  assert.deepEqual(PUBLIC_ASSETS, ["solara-mark.svg", "solara-dusk.svg", "app-icons/firefox.png", "app-icons/vscode.png", "app-icons/NOTICE.txt", "app-icons/manifest.json"]);
+  for (const name of PUBLIC_ASSETS.filter(name => name.endsWith(".svg"))) {
     const svg = await readFile(new URL(`../public/${name}`, import.meta.url), "utf8");
     assert.match(svg, /<svg/);
     assert.doesNotMatch(svg, /<script|<foreignObject|<animate|(?:href|src)\s*=/i);
   }
+  const { createHash } = await import("node:crypto");
+  const manifest = JSON.parse(await readFile(new URL("../public/app-icons/manifest.json", import.meta.url), "utf8"));
+  assert.deepEqual(manifest.icons.map(icon => icon.file).sort(), ["firefox.png", "vscode.png"]);
+  for (const icon of manifest.icons) {
+    const png = await readFile(new URL(`../public/app-icons/${icon.file}`, import.meta.url));
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.equal(createHash("sha256").update(png).digest("hex"), icon.sha256);
+    assert.match(icon.source, /^https:\/\/(?:raw\.githubusercontent\.com\/mozilla-firefox\/|code\.visualstudio\.com\/)/);
+  }
+  const notice = await readFile(new URL("../public/app-icons/NOTICE.txt", import.meta.url), "utf8");
+  assert.match(notice, /Mozilla/); assert.match(notice, /Microsoft/); assert.match(notice, /not covered by Solara's MIT license/);
   const config = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");
   assert.match(config, /publicDir: command === "serve" \? "public" : false/);
   assert.match(config, /for \(const name of PUBLIC_ASSETS\)/);

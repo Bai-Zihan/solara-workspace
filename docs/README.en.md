@@ -8,12 +8,14 @@ This is a standalone Electron application, not a browser shortcut. Files, shells
 
 ## Features
 
-- A dark, translucent multi-window desktop with a Dock, tray, resizing and Chinese/English UI.
-- A visual Linux file manager, actual recent-open history, Trash, cross-window file operations and media previews.
+- A dark, translucent multi-window desktop with a Dock, tray, resizing, fullscreen, movable desktop shortcuts and Chinese/English UI.
+- Windows audio, supported hardware brightness, Wi-Fi and Bluetooth controls; some actions open fixed Windows settings pages.
+- A visual Linux file manager, right-click typed file creation, default openers, actual recent-open history, Trash, cross-window file operations and media previews.
 - A Vim-first CodeMirror editor with syntax colors, graphical find/replace, line navigation, font size and local recovery drafts.
 - Automatic file-window/directory/layout restoration and named workspace layouts, without replaying commands or AI conversations.
 - Real PTY terminals, reconnectable views, detached background jobs, logs and process controls.
 - Structured tools for ports, systemd services, storage analysis, project scripts, APT and existing containers.
+- Real Linux Firefox and VS Code inside Solara windows, confirmed setup when missing, local Windows HTTP proxy forwarding and browser/editor link routing.
 - Local image/video wallpapers, looping video, pause controls and extracted theme colors.
 - Optional WSL Codex with account authorization or OpenAI/DeepSeek API configuration, scoped projects and explicit approvals.
 
@@ -28,6 +30,9 @@ For a ready-to-run build, download the Windows x64 portable ZIP from the
 extract the entire folder and open `Solara.exe`. A separate Node.js installation
 is not needed. See the bilingual [portable guide](PORTABLE.md). This is an
 unsigned early preview, not a signed installer or automatic updater.
+
+The `main` branch contains later source changes. Pushing source does not replace
+existing Release attachments; build from current source for these newer features.
 
 The tested target is Windows x64, WSL 2 Ubuntu, Python 3 in WSL, and Node.js 24 LTS on Windows. WSLg, systemd and a responding container engine are needed only for their corresponding features.
 
@@ -61,7 +66,12 @@ The editor handles UTF-8 files up to 1 MiB. Recovery drafts are local and are no
 
 Terminal views can reconnect while their bridge remains alive. Fully quitting that bridge ends its terminals. Detached jobs survive bridge restarts while WSL runs, but not WSL shutdown or Windows reboot. Restoring a workspace never restarts ended processes or replays commands.
 
-APT support targets Ubuntu/Debian-style distributions; the initial runtime bundle targets Linux x64. WSLg apps open as separate native windows. Container creation/Compose and advanced Linux operations remain available through CLI.
+APT support targets Ubuntu/Debian-style distributions; the initial runtime bundle targets Linux x64. Firefox and VS Code use private embedded displays; explicitly chosen external Linux handlers still open separate WSLg windows. Container creation/Compose and advanced Linux operations remain available through CLI.
+
+Native apps inherit supported enabled Windows loopback HTTP proxies at startup;
+PAC, remote/authenticated and SOCKS-only proxies are not inherited. Reopen apps
+after proxy changes. Login and OAuth approval remain user actions, and Windows
+application defaults, VPN settings, firewalls and certificates are not changed.
 
 AI is optional and requires your own valid provider authorization. Account authorization is not an API key. Provider policies, available models, access and billing remain the provider's responsibility; Solara does not bypass them.
 

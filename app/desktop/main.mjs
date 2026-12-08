@@ -2,12 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, sa
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { desktopPort, isFileDownload, isInternalUrl, isSolaraBridge, windowBounds } from "./policy.mjs";
+import { desktopPort, isFileDownload, isInternalUrl, isAppDisplayUrl, isSolaraBridge, windowBounds } from "./policy.mjs";
 import { createNativeAiHost } from "./ai-vault.mjs";
 import { createLanguageHost } from "./language.mjs";
 import { resolveStartupProxy } from "./startup.mjs";
 import { createDraftHost } from "./drafts.mjs";
 import { createEditorKeyHost } from "./editor-keys.mjs";
+import { createHostControlsHost } from "./host-controls.mjs";
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(directory, "..");
@@ -24,6 +25,7 @@ const languageHost = createLanguageHost({ userData, ipcMain, window: () => mainW
 const t = languageHost.t;
 createDraftHost({ userData, ipcMain, window: () => mainWindow });
 const editorKeys = createEditorKeyHost({ ipcMain, window: () => mainWindow });
+const hostControls = createHostControlsHost({ ipcMain, window: () => mainWindow, shell, base });
 const aiHost = createNativeAiHost({ ipcMain, safeStorage, shell, userData, base, window: () => mainWindow, bridge: () => bridge });
 
 function log(value) {
@@ -46,7 +48,7 @@ async function requestQuit() {
     showWindow();
     const result = await dialog.showMessageBox(mainWindow, {
       type: "question", title: t("Exit Solara Workspace?"), message: t("Completely quit Solara?"),
-      detail: t("Saved editor recovery drafts stay on this computer. Unsaved AI and command input may be lost. This client's terminal sessions will end; independent background tasks continue in WSL. Close the window instead to keep it in the tray."),
+      detail: t("Saved editor recovery drafts stay on this computer. Native application windows and terminal sessions will end; save changes in Firefox and VS Code first. Unsaved AI and command input may be lost. Independent background tasks continue in WSL. Close the window instead to keep it in the tray."),
       buttons: [t("Cancel"), t("Quit application")], defaultId: 0, cancelId: 0, noLink: true
     });
     if (result.response === 1) { quitting = true; app.quit(); }
@@ -61,7 +63,7 @@ async function health() {
     throw new Error(t("Could not connect to the local service. Check port usage and retry."), { cause: error });
   }
   const value = await response.json().catch(() => null);
-  if (!response.ok || !isSolaraBridge(value)) throw new Error(t("The local port is used by another program or an older Solara. That program was not stopped; close the older service and reopen Solara."));
+  if (!response.ok || !isSolaraBridge(value) || value.features?.embeddedApps !== true || value.features?.nativeAppNetwork !== true) throw new Error(t("The local port is used by another program or an older Solara. That program was not stopped; close the older service and reopen Solara."));
   return value;
 }
 
@@ -100,11 +102,11 @@ function secureSession() {
   const local = session.defaultSession;
   local.setPermissionRequestHandler((contents, permission, callback) => callback(permission === "clipboard-sanitized-write" && isInternalUrl(contents.getURL(), base)));
   local.setPermissionCheckHandler((contents, permission) => permission === "clipboard-sanitized-write" && Boolean(contents && isInternalUrl(contents.getURL(), base)));
-  local.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (details, callback) => callback({ cancel: !isInternalUrl(details.url, base) }));
+  local.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (details, callback) => callback({ cancel: !isInternalUrl(details.url, base) && !isAppDisplayUrl(details.url, base) }));
   local.webRequest.onHeadersReceived((details, callback) => {
     const headers = { ...details.responseHeaders };
     if (details.resourceType === "mainFrame" && isInternalUrl(details.url, base)) {
-      headers["Content-Security-Policy"] = ["default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; object-src 'self' blob:; frame-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"];
+      headers["Content-Security-Policy"] = [`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:${new URL(base).port}; object-src 'self' blob:; frame-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`];
     }
     callback({ responseHeaders: headers });
   });
@@ -127,19 +129,20 @@ function createWindow() {
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   editorKeys.attach(mainWindow.webContents);
+  hostControls.attach(mainWindow);
   mainWindow.webContents.on("will-navigate", (event, url) => { if (!isInternalUrl(url, base)) event.preventDefault(); });
   mainWindow.webContents.on("will-attach-webview", event => event.preventDefault());
   mainWindow.webContents.on("will-prevent-unload", event => {
     if (quitting || dialog.showMessageBoxSync(mainWindow, { type: "warning", title: t("Unsaved changes"), message: t("Reload the interface? Saved editor recovery drafts will be kept locally. Linux files will not be changed."), buttons: [t("Keep editing"), t("Reload interface")], defaultId: 0, cancelId: 0 }) === 1) event.preventDefault();
   });
   mainWindow.on("close", event => {
-    try { writeFileSync(statePath, JSON.stringify({ ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() })); } catch {}
+    try { writeFileSync(statePath, JSON.stringify({ ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized(), fullscreen: mainWindow.isFullScreen() })); } catch {}
     if (!quitting) {
       event.preventDefault(); mainWindow.hide();
       if (!notified) { tray?.displayBalloon({ title: t("Solara is still running in the background"), content: t("Terminal sessions are preserved. Click the tray icon to reopen, or use its menu to quit completely."), respectQuietTime: true }); notified = true; }
     }
   });
-  mainWindow.once("ready-to-show", () => { if (saved?.maximized) mainWindow.maximize(); showWindow(); });
+  mainWindow.once("ready-to-show", () => { if (saved?.maximized) mainWindow.maximize(); if (saved?.fullscreen === true) mainWindow.setFullScreen(true); showWindow(); });
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     log(`Renderer exited: ${details.reason}\n`);
     if (!quitting) dialog.showMessageBox(mainWindow, { type: "error", message: t("The renderer exited. Reopen Solara. Terminal connections and background tasks may still be running."), buttons: [t("Got it")] });
@@ -186,6 +189,7 @@ else {
     if (!quitting) { event.preventDefault(); void requestQuit(); return; }
     if (!stopped) {
       event.preventDefault();
+      hostControls.close();
       void stopBridge().finally(() => { stopped = true; session.defaultSession.flushStorageData(); tray?.destroy(); app.quit(); });
     }
   });

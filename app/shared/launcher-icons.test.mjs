@@ -37,3 +37,13 @@ test("multiple windows keep all gradient and cutout references local and unique"
   for (const id of references) assert.ok(ids.includes(id), `Missing paint or cutout: ${id}`);
   assert.equal([...html.matchAll(/<mask\b/g)].length, 2);
 });
+
+test("Firefox and VS Code keep their original application icons instead of themed artwork", () => {
+  for (const [icon, name] of [["browser", "firefox"], ["editor", "vscode"]]) for (const compact of [false, true]) {
+    const html = renderToStaticMarkup(createElement(LauncherIcon, { icon, compact }));
+    assert.match(html, /data-icon-style="native"/);
+    assert.ok(html.includes(`src="/app-icons/${name}.png"`));
+    assert.match(html, /aria-hidden="true"/);
+    assert.doesNotMatch(html, /<svg|<filter/);
+  }
+});

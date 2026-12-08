@@ -1,6 +1,13 @@
 interface Window {
   solaraDesktop?: {
     readonly isDesktop: boolean;
+    hostState?: () => Promise<import("./lib/host-controls").NativeResult<import("./lib/host-controls").ComputerState>>;
+    hostAction?: <T>(input: import("./lib/host-controls").HostAction) => Promise<import("./lib/host-controls").NativeResult<T>>;
+    openHostSettings?: (target: import("./lib/host-controls").HostSettingsTarget) => Promise<import("./lib/host-controls").NativeResult<boolean>>;
+    windowState?: () => Promise<import("./lib/host-controls").NativeResult<{ fullscreen: boolean }>>;
+    setFullscreen?: (value: boolean) => Promise<import("./lib/host-controls").NativeResult<{ fullscreen: boolean }>>;
+    onHostChanged?: (listener: () => void) => () => void;
+    onWindowChanged?: (listener: (value: { fullscreen: boolean }) => void) => () => void;
     getDraft?: (input: { distro: string; path: string }) => Promise<import("../shared/work-state.mjs").EditorDraft | null>;
     putDraft?: (input: import("../shared/work-state.mjs").EditorDraft) => Promise<void>;
     removeDraft?: (input: { distro: string; path: string }) => Promise<void>;

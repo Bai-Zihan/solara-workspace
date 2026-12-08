@@ -68,7 +68,7 @@ export function WallpaperSettings({
       ));
       setMessage(
         wallpaper.type === "video"
-          ? "Dynamic wallpaper saved. Its first frame was used for theme colors."
+          ? "Dynamic wallpaper saved. Its preview frame was used for theme colors."
           : "Wallpaper saved. Theme colors were sampled from the image."
       );
     } catch (error) {

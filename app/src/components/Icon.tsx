@@ -7,9 +7,16 @@ type IconName =
   | "shield" | "send" | "code" | "list" | "close" | "minimize" | "maximize"
   | "plus" | "windows" | "calendar" | "arrow-left" | "arrow-right" | "arrow-up"
   | "grid" | "search" | "more" | "star" | "recent" | "desktop" | "document"
-  | "download" | "image" | "music" | "video" | "archive" | "rename" | "copy" | "info" | "globe";
+  | "download" | "image" | "music" | "video" | "archive" | "rename" | "copy" | "info" | "globe"
+  | "bluetooth" | "airplane" | "sun" | "muted" | "fullscreen" | "fullscreen-exit";
 
 const paths: Record<IconName, React.ReactNode> = {
+  bluetooth: <><path d="m7 7 10 10-5 4V3l5 4L7 17" /></>,
+  airplane: <><path d="m21 3-7 18-3-8-8-3Z" /><path d="m11 13 6-6" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
+  muted: <><path d="M4 10h4l5-4v12l-5-4H4zM17 10l4 4m0-4-4 4" /></>,
+  fullscreen: <path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5" />,
+  "fullscreen-exit": <path d="M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5" />,
   globe: <><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>,
   apps: <><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/></>,
   terminal: <><path d="m7 8 4 4-4 4"/><path d="M13 16h5"/></>,

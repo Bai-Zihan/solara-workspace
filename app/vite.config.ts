@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { cp } from "node:fs/promises";
+import { cp, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { PUBLIC_ASSETS } from "./desktop/release-policy.mjs";
 
@@ -11,7 +11,9 @@ export default defineConfig(({ command, mode }) => ({
     apply: "build",
     async closeBundle() {
       for (const name of PUBLIC_ASSETS) {
-        await cp(path.resolve("public", name), path.resolve(mode === "release" ? "work/public-dist" : "dist", name));
+        const destination = path.resolve(mode === "release" ? "work/public-dist" : "dist", name);
+        await mkdir(path.dirname(destination), { recursive: true });
+        await cp(path.resolve("public", name), destination);
       }
     }
   }],

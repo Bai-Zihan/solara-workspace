@@ -1,6 +1,32 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { WallpaperFit, WallpaperType } from "../types";
+import { t } from "../lib/i18n";
+import { getVideoPreview, isBlankVideoPreview } from "../lib/wallpaper-preview";
+
+function VideoThumbnail({ source, poster }: { source: string; poster: string }) {
+  const [recovery, setRecovery] = useState<{ source: string; poster: string; url: string; failed: boolean } | null>(null);
+  useEffect(() => {
+    let active = true;
+    const recover = () => {
+      setRecovery({ source, poster, url: "", failed: false });
+      void getVideoPreview(source).then(url => {
+        if (active) setRecovery({ source, poster, url, failed: false });
+      }).catch(() => { if (active) setRecovery({ source, poster, url: "", failed: true }); });
+    };
+    const image = new Image();
+    if (!poster || poster === source) recover();
+    else {
+      image.onload = () => { try { if (isBlankVideoPreview(image)) recover(); } catch { recover(); } };
+      image.onerror = recover;
+      image.src = poster;
+    }
+    return () => { active = false; image.onload = null; image.onerror = null; image.removeAttribute("src"); };
+  }, [source, poster]);
+  const current = recovery?.source === source && recovery.poster === poster ? recovery : null;
+  if (current && !current.url) return <span className="wallpaper-thumbnail-notice">{t(current.failed ? "Preview unavailable" : "Preparing preview...")}</span>;
+  return <img className="wallpaper-thumbnail-image" src={current?.url || poster || undefined} alt="" aria-hidden="true" />;
+}
 
 function WallpaperVideo({ source, poster, playing }: { source: string; poster: string; playing: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -76,7 +102,7 @@ export const WallpaperSurface = memo(function WallpaperSurface({
         className={`wallpaper-media wallpaper-video ${motionActive ? "motion-active" : "motion-paused"} ${className}`}
         style={surfaceStyle}
       >
-        {!thumbnail && (
+        {thumbnail ? <VideoThumbnail source={source} poster={poster} /> : (
           <WallpaperVideo key={source} source={source} poster={poster} playing={motionActive} />
         )}
       </div>

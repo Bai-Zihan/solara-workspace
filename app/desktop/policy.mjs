@@ -13,6 +13,15 @@ export function isInternalUrl(value, base) {
   } catch { return false; }
 }
 
+export function isAppDisplayUrl(value, base) {
+  try {
+    const url = new URL(value), local = new URL(base);
+    return url.protocol === "ws:" && url.hostname === "127.0.0.1" && url.port === local.port && !url.username && !url.password && !url.hash
+      && /^\/api\/desktop-apps\/sessions\/[0-9a-f-]{36}\/display$/.test(url.pathname)
+      && [...url.searchParams.keys()].length === 1 && /^[a-f0-9]{48}$/.test(url.searchParams.get("token") || "");
+  } catch { return false; }
+}
+
 export function isFileDownload(value, base) {
   if (!isInternalUrl(value, base)) return false;
   const url = new URL(value);

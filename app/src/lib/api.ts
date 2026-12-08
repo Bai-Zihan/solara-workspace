@@ -7,6 +7,10 @@ import type {
   BackgroundJob,
   ContainersPayload,
   DirectoryPayload,
+  DesktopAppId,
+  DesktopAppPlan,
+  DesktopAppLaunchResult,
+  NativeAppSession,
   FileAction,
   FileActionResult,
   FileSelection,
@@ -173,6 +177,39 @@ export function launchDesktopApp(id: string, distro?: string | null) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id, distro })
   });
+}
+
+export function openDesktopApplication(id: DesktopAppId, distro: string, path?: string) {
+  return requestJson<DesktopAppLaunchResult>("/api/desktop-apps/launch", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, distro, ...(path ? { path } : {}) })
+  });
+}
+
+export function installDesktopApplication(plan: DesktopAppPlan) {
+  return requestJson<{ installed: boolean; provider: string }>("/api/desktop-apps/install", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: plan.id, distro: plan.distro, token: plan.token, confirmed: true })
+  });
+}
+
+export function getNativeApplications(distro: string) {
+  return requestJson<{ sessions: NativeAppSession[] }>(`/api/desktop-apps/sessions?distro=${encodeURIComponent(distro)}`);
+}
+export function getNativeApplicationState(session: NativeAppSession) {
+  return requestJson<{ id: string; state: "running" | "closed"; linkError?: "firefox-required" | "open-failed" | null; networkError?: boolean }>(`/api/desktop-apps/sessions/${encodeURIComponent(session.id)}?distro=${encodeURIComponent(session.distro)}`);
+}
+export function closeNativeApplication(session: NativeAppSession) {
+  return requestJson<{ requested: boolean }>(`/api/desktop-apps/sessions/${encodeURIComponent(session.id)}/close`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ distro: session.distro })
+  });
+}
+export function activateNativeApplication(session: NativeAppSession, window?: string) {
+  return requestJson<{ requested: boolean }>(`/api/desktop-apps/sessions/${encodeURIComponent(session.id)}/activate`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ distro: session.distro, ...(window ? { window } : {}) })
+  });
+}
+export function getNativeApplicationWindows(session: NativeAppSession) {
+  return requestJson<{ windows: { id: string; title: string }[] }>(`/api/desktop-apps/sessions/${encodeURIComponent(session.id)}/windows?distro=${encodeURIComponent(session.distro)}`);
 }
 
 export function openHostSettings(target: "network" | "sound" | "power") {
